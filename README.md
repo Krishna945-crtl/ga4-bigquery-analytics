@@ -11,10 +11,10 @@ to report revenue in rupees, and feeds an **interactive dashboard** published wi
 
 [![Dashboard preview: KPI tiles, date range filter and daily trend charts](docs/dashboard-preview.png)](https://krishna945-crtl.github.io/ga4-bigquery-analytics/)
 
-The dashboard has a date range filter (all 92 days, each month, last 30 days), KPI tiles in USD and INR, daily
-trends with 7-day averages, the funnel with step-to-step conversion, buyer rate by first-touch channel, top
-products by category, and every data quality check. Each chart has a "Show data table" view, and it works in
-light and dark mode and on mobile.
+What it shows: KPI tiles with sparklines, users and revenue per day with 7-day averages (switch USD / INR),
+revenue by month, average users by weekday, the shopping funnel, buyer rate by first-touch channel, top products
+by category, data quality checks and key findings. A date range filter (all 92 days, each month, last 30 days)
+drives the tiles and trend charts. Every chart has a data table view; light theme by default, with a dark theme button.
 
 ## What each query answers
 

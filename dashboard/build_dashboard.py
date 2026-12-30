@@ -35,10 +35,6 @@ def _readme_facts(readme):
     return facts
 
 
-def _hidden(src):
-    return any(tag in f"{src['source']} {src['medium']}" for tag in ("<Other>", "data deleted"))
-
-
 def collect(results, readme):
     daily = [{"day": r["day"], "users": int(r["users"]), "sessions": int(r["sessions"]),
               "purchases": int(r["purchases"]), "revenue_usd": float(r["revenue_usd"]),
@@ -72,28 +68,6 @@ def collect(results, readme):
     sessions_daily = sum(d["sessions"] for d in daily)
     conv_daily = 100 * sum(d["purchase_sessions"] for d in daily) / sessions_daily
 
-    # insights — numbers anni data nunchi, hard-code cheyyakunda
-    worst = min((s for s in funnel if s["pct_of_previous_step"] is not None), key=lambda s: s["pct_of_previous_step"])
-    by_key = {(s["source"], s["medium"]): s for s in sources}
-    store = by_key.get(("shop.googlemerchandisestore.com", "referral"))
-    organic = by_key.get(("google", "organic"))
-    hidden_rows = sum(_hidden(s) for s in sources)
-    prev = next(s for s in funnel if s["step_order"] == worst["step_order"] - 1)
-    insights = [{"title": f"Biggest leak: {prev['step']} → {worst['step']}",
-                 "text": f"Only {worst['pct_of_previous_step']:.1f}% of users who reach {prev['step'].lower()} move on to "
-                         f"{worst['step'].lower()}. Improving this step would move the most users."}]
-    if store and organic:
-        insights.append({"title": "The store's own referral links bring the best buyers",
-                         "text": f"Users first acquired from shop.googlemerchandisestore.com buy at {store['buyer_rate_pct']:.1f}%, "
-                                 f"versus {organic['buyer_rate_pct']:.1f}% for Google organic, even though organic brings "
-                                 f"{organic['users'] / store['users']:.0f}x more users."})
-    insights += [{"title": "The catalog has a category mapping problem",
-                  "text": "The same sweatshirt sits under Apparel in one colour and Uncategorized Items in others, "
-                          "so category-level reports undercount Apparel."},
-                 {"title": "Channel numbers are directional",
-                  "text": f"{hidden_rows} of the {len(sources)} channel rows have their source or medium hidden by Google's "
-                          "obfuscation (<Other> or data deleted), so channel comparisons show direction, not exact shares."}]
-
     return {
         "meta": {"last_run": facts["last_run"] or "see README"},
         "totals": {"days": len(daily),
@@ -101,7 +75,7 @@ def collect(results, readme):
                    "conversion_distinct_pct": facts["conversion"] if facts["conversion"] is not None else conv_daily,
                    "checks": len(quality), "marts": 6},
         "daily": daily, "rolling": rolling, "inr": inr, "funnel": funnel,
-        "sources": sources, "products": products, "quality": quality, "insights": insights,
+        "sources": sources, "products": products, "quality": quality,
     }
 
 

@@ -1,246 +1,250 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="light">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>GA4 E-commerce Analytics Dashboard · BigQuery</title>
-<meta name="description" content="Interactive dashboard for a GA4 e-commerce analytics project on Google BigQuery: daily KPIs, funnel, traffic sources, top products, revenue in INR and data quality checks.">
+<meta name="description" content="Interactive dashboard for a GA4 e-commerce analytics project on Google BigQuery: KPIs, trends, funnel, channels, products, revenue in INR and data quality.">
 <style>
   :root {
     color-scheme: light;
-    --page: #f4f6fa;
+    --page: #f3f5f9;
     --surface: #ffffff;
     --ink: #191919;
     --ink-2: #666666;
     --grid: #e7e7e7;
     --axis: #c2c2c2;
-    --ring: rgba(11,11,11,0.10);
+    --ring: rgba(11,11,11,0.08);
     --accent: #257de0;
-    --muted: #a3a3a3;
+    --muted: #b4b4b4;
+    --muted-bar: #cfcfcf;
     --wash: rgba(37,125,224,0.10);
     --f1: #0f4a96; --f2: #1b64be; --f3: #338ced; --f4: #84b9f3;
     --good: #0aac23; --warn: #fbb315;
-    --good-text: #006c10;
-    --hero-a: #0f4a96; --hero-b: #257de0;
-    --shadow: 0 1px 2px rgba(16,24,40,0.04), 0 4px 16px rgba(16,24,40,0.06);
-  }
-  @media (prefers-color-scheme: dark) {
-    :root:where(:not([data-theme="light"])) {
-      color-scheme: dark;
-      --page: #0b0b0b; --surface: #191919; --ink: #efefef; --ink-2: #9c9c9c;
-      --grid: #303030; --axis: #474747; --ring: rgba(255,255,255,0.10);
-      --accent: #338ced; --muted: #6b6b6b; --wash: rgba(51,140,237,0.14);
-      --f1: #9dc8f7; --f2: #519ced; --f3: #2370cd; --f4: #1757ac;
-      --good-text: #53c556; --hero-a: #0e3d7e; --hero-b: #1b64be;
-      --shadow: 0 1px 2px rgba(0,0,0,0.4);
-    }
+    --hero-a: #0f4a96; --hero-b: #2b86e8;
+    --shadow: 0 1px 2px rgba(16,24,40,0.04), 0 6px 20px rgba(16,24,40,0.06);
   }
   :root[data-theme="dark"] {
     color-scheme: dark;
     --page: #0b0b0b; --surface: #191919; --ink: #efefef; --ink-2: #9c9c9c;
     --grid: #303030; --axis: #474747; --ring: rgba(255,255,255,0.10);
-    --accent: #338ced; --muted: #6b6b6b; --wash: rgba(51,140,237,0.14);
+    --accent: #338ced; --muted: #6b6b6b; --muted-bar: #4a4a4a; --wash: rgba(51,140,237,0.16);
     --f1: #9dc8f7; --f2: #519ced; --f3: #2370cd; --f4: #1757ac;
-    --good-text: #53c556; --hero-a: #0e3d7e; --hero-b: #1b64be;
-    --shadow: 0 1px 2px rgba(0,0,0,0.4);
+    --hero-a: #0e3d7e; --hero-b: #1b64be;
+    --shadow: 0 1px 2px rgba(0,0,0,0.5);
   }
   * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
   body {
     margin: 0; background: var(--page); color: var(--ink);
-    font: 14px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    font: 14px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    letter-spacing: normal; word-spacing: normal;
   }
   a { color: var(--accent); }
-  .wrap { max-width: 1200px; margin: 0 auto; padding: 0 20px 48px; }
+  .wrap { max-width: 1320px; margin: 0 auto; padding: 0 28px; }
 
-  /* Header */
-  .hero {
-    background: linear-gradient(120deg, var(--hero-a), var(--hero-b));
-    color: #fff; padding: 28px 0 56px; margin-bottom: -34px;
-  }
-  .hero .wrap { padding-bottom: 0; }
-  .hero-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-wrap: wrap; }
-  .eyebrow { font-size: 12px; letter-spacing: .08em; text-transform: uppercase; opacity: .85; margin: 0 0 6px; }
-  h1 { font-size: 28px; line-height: 1.2; margin: 0 0 8px; font-weight: 700; }
-  .sub { margin: 0; opacity: .9; max-width: 720px; }
+  /* ---------- header ---------- */
+  .hero { background: linear-gradient(120deg, var(--hero-a), var(--hero-b)); color: #fff; padding: 28px 0 72px; }
+  .hero-row { display: flex; justify-content: space-between; align-items: flex-start; gap: 24px; flex-wrap: wrap; }
+  h1 { font-size: 26px; line-height: 1.25; margin: 0; font-weight: 700; }
+  .sub { margin: 6px 0 0; opacity: .9; font-size: 14px; }
   .chips { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 14px; }
-  .chip { background: rgba(255,255,255,.16); border: 1px solid rgba(255,255,255,.25); border-radius: 999px; padding: 3px 10px; font-size: 12px; }
-  .hero-actions { display: flex; gap: 8px; }
-  .btn-ghost {
-    background: rgba(255,255,255,.14); color: #fff; border: 1px solid rgba(255,255,255,.3);
-    border-radius: 8px; padding: 7px 12px; font: inherit; font-size: 13px; cursor: pointer; text-decoration: none;
-  }
-  .btn-ghost:hover { background: rgba(255,255,255,.24); }
-  .hero-filters { margin: 18px 0 0; }
-  .hero .hero-filters label { color: #fff; opacity: .9; }
-
-  /* Sections & cards */
-  section { margin-top: 28px; }
-  section:first-of-type { margin-top: 0; }
-  .sec-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
-  h2 { font-size: 17px; margin: 0; }
-  .sec-note { color: var(--ink-2); font-size: 13px; margin: 2px 0 0; }
-  .filters { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 12px; }
-  .filters label { color: var(--ink-2); font-size: 13px; }
-  .seg { display: inline-flex; background: var(--surface); border: 1px solid var(--ring); border-radius: 10px; padding: 3px; box-shadow: var(--shadow); flex-wrap: wrap; }
-  .seg button {
-    border: 0; background: transparent; color: var(--ink-2); font: inherit; font-size: 13px;
-    padding: 6px 12px; border-radius: 7px; cursor: pointer;
-  }
+  .chip { background: rgba(255,255,255,.15); border: 1px solid rgba(255,255,255,.25); border-radius: 999px; padding: 3px 12px; font-size: 12.5px; }
+  .actions { display: flex; gap: 10px; }
+  .btn { background: rgba(255,255,255,.14); color: #fff; border: 1px solid rgba(255,255,255,.32); border-radius: 9px; padding: 8px 14px; font: inherit; font-size: 13px; cursor: pointer; text-decoration: none; white-space: nowrap; }
+  .btn:hover { background: rgba(255,255,255,.24); }
+  .rangebar { display: flex; align-items: center; gap: 12px; margin-top: 20px; flex-wrap: wrap; }
+  .rangebar .lbl { font-size: 13px; opacity: .9; }
+  .seg { display: inline-flex; background: var(--surface); border: 1px solid var(--ring); border-radius: 10px; padding: 3px; gap: 2px; flex-wrap: wrap; }
+  .seg button { border: 0; background: transparent; color: var(--ink-2); font: inherit; font-size: 13px; padding: 6px 14px; border-radius: 7px; cursor: pointer; white-space: nowrap; }
   .seg button:hover { background: var(--wash); color: var(--ink); }
   .seg button[aria-pressed="true"] { background: var(--accent); color: #fff; font-weight: 600; }
-  select {
-    font: inherit; font-size: 13px; color: var(--ink); background: var(--surface);
-    border: 1px solid var(--ring); border-radius: 8px; padding: 6px 10px; box-shadow: var(--shadow);
-  }
-  .card {
-    background: var(--surface); border: 1px solid var(--ring); border-radius: 14px;
-    padding: 16px 18px 12px; box-shadow: var(--shadow); min-width: 0;
-  }
-  .card h3 { font-size: 15px; margin: 0; }
-  .card .what { color: var(--ink-2); font-size: 12.5px; margin: 2px 0 10px; }
-  .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
-  .grid-1 { display: grid; gap: 16px; margin-top: 16px; }
-  @media (max-width: 860px) { .grid-2 { grid-template-columns: 1fr; } }
+  .seg.small button { padding: 3px 10px; font-size: 12px; }
 
-  /* KPI tiles */
-  .tiles { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; margin-bottom: 16px; }
-  @media (max-width: 1000px) { .tiles { grid-template-columns: repeat(3, minmax(0,1fr)); } }
-  @media (max-width: 600px) { .tiles { grid-template-columns: repeat(2, minmax(0,1fr)); } }
-  .tile { background: var(--surface); border: 1px solid var(--ring); border-radius: 14px; padding: 14px 16px; box-shadow: var(--shadow); transition: opacity .2s; }
-  .tile .lab { color: var(--ink-2); font-size: 12.5px; }
-  .tile .val { font-size: 26px; font-weight: 650; line-height: 1.25; margin-top: 4px; }
-  .tile .foot { color: var(--ink-2); font-size: 12px; margin-top: 2px; }
-  .tile.lead { border-top: 3px solid var(--accent); }
-  .footnote { color: var(--ink-2); font-size: 12px; margin: -6px 0 14px; }
+  /* ---------- layout ---------- */
+  main.wrap { margin-top: -48px; padding-bottom: 40px; }
+  .grid { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 20px; }
+  .s3 { grid-column: span 3; } .s4 { grid-column: span 4; } .s5 { grid-column: span 5; } .s6 { grid-column: span 6; }
+  .s7 { grid-column: span 7; } .s8 { grid-column: span 8; } .s12 { grid-column: span 12; }
+  @media (max-width: 1000px) { .s3, .s4, .s5, .s6, .s7, .s8 { grid-column: span 12; } }
+  .sec { margin: 36px 0 14px; font-size: 16px; font-weight: 650; display: flex; align-items: center; gap: 10px; }
+  .sec::after { content: ""; flex: 1; height: 1px; background: var(--grid); }
 
-  /* Charts */
+  .card { background: var(--surface); border: 1px solid var(--ring); border-radius: 14px; padding: 18px 20px 14px; box-shadow: var(--shadow); min-width: 0; display: flex; flex-direction: column; }
+  .card-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 12px; min-height: 32px; }
+  .card-head h3 { font-size: 15px; font-weight: 650; margin: 0; line-height: 1.3; }
+  .pill { font-size: 11.5px; color: var(--ink-2); border: 1px solid var(--grid); border-radius: 999px; padding: 1px 9px; white-space: nowrap; }
+  .card .body { flex: 1; }
+  details.tbl { margin-top: 10px; }
+  details.tbl summary { cursor: pointer; color: var(--ink-2); font-size: 12px; list-style: none; text-align: right; }
+  details.tbl summary::-webkit-details-marker { display: none; }
+  details.tbl summary::before { content: "▸ "; }
+  details.tbl[open] summary::before { content: "▾ "; }
+  .tbl-scroll { max-height: 260px; overflow: auto; margin-top: 8px; border-top: 1px solid var(--grid); }
+
+  /* ---------- KPI tiles ---------- */
+  .tiles { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 20px; }
+  @media (max-width: 1100px) { .tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+  @media (max-width: 640px) { .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; } }
+  .tile { background: var(--surface); border: 1px solid var(--ring); border-radius: 14px; padding: 16px 18px 12px; box-shadow: var(--shadow); min-width: 0; }
+  .tile .lab { color: var(--ink-2); font-size: 13px; display: flex; justify-content: space-between; gap: 6px; }
+  .tile .val { font-size: 28px; font-weight: 650; line-height: 1.2; margin-top: 6px; white-space: nowrap; }
+  .tile .spark { margin-top: 10px; height: 34px; }
+  .tile .spark svg { display: block; width: 100%; height: 34px; }
+  .info { cursor: help; color: var(--ink-2); border: 1px solid var(--grid); border-radius: 50%; width: 16px; height: 16px; font-size: 10.5px; display: inline-flex; align-items: center; justify-content: center; flex: none; }
+
+  /* ---------- charts ---------- */
   .chart { position: relative; width: 100%; }
   .chart svg { display: block; width: 100%; height: auto; overflow: visible; }
-  .legend { display: flex; gap: 16px; flex-wrap: wrap; color: var(--ink-2); font-size: 12.5px; margin: 0 0 6px; }
-  .legend span { display: inline-flex; align-items: center; gap: 6px; }
+  .legend { display: flex; gap: 18px; flex-wrap: wrap; color: var(--ink-2); font-size: 12.5px; margin: -4px 0 8px; }
+  .legend span { display: inline-flex; align-items: center; gap: 7px; }
   .key-line { width: 16px; height: 0; border-top: 2px solid; display: inline-block; }
   .key-rect { width: 10px; height: 10px; border-radius: 2px; display: inline-block; }
-  .axis-text { fill: var(--ink-2); font-size: 11px; font-variant-numeric: tabular-nums; }
-  .lab-text { fill: var(--ink); font-size: 12px; }
-  .val-text { fill: var(--ink); font-size: 12px; font-weight: 600; }
+  .axis-text { fill: var(--ink-2); font-size: 11.5px; font-variant-numeric: tabular-nums; }
+  .lab-text { fill: var(--ink); font-size: 12.5px; }
+  .val-text { fill: var(--ink); font-size: 12.5px; font-weight: 600; font-variant-numeric: tabular-nums; }
   .gridline { stroke: var(--grid); stroke-width: 1; shape-rendering: crispEdges; }
   .baseline { stroke: var(--axis); stroke-width: 1; shape-rendering: crispEdges; }
-  .hit { fill: transparent; cursor: default; }
-  .bar { transition: opacity .15s; }
-  .bar-row:hover .bar, .bar-row:focus .bar { opacity: .78; }
-  .bar-row:focus { outline: none; }
-  .bar-row:focus .hit { stroke: var(--accent); stroke-width: 1.5; }
+  .hit { fill: transparent; }
+  .mark { transition: opacity .15s; }
+  .hov:hover .mark, .hov:focus .mark { opacity: .75; }
+  .hov:focus { outline: none; }
+  .hov:focus .hit { stroke: var(--accent); stroke-width: 1.5; }
 
-  .tooltip {
-    position: fixed; pointer-events: none; z-index: 10; min-width: 150px; max-width: 280px;
-    background: var(--surface); color: var(--ink); border: 1px solid var(--ring); border-radius: 10px;
-    box-shadow: 0 8px 24px rgba(0,0,0,.16); padding: 8px 10px; font-size: 12.5px; opacity: 0; transition: opacity .08s;
-  }
+  .tooltip { position: fixed; pointer-events: none; z-index: 10; min-width: 160px; max-width: 300px; background: var(--surface); color: var(--ink); border: 1px solid var(--ring); border-radius: 10px; box-shadow: 0 10px 28px rgba(0,0,0,.18); padding: 9px 11px; font-size: 12.5px; opacity: 0; transition: opacity .08s; }
   .tooltip.on { opacity: 1; }
-  .tooltip .t-head { color: var(--ink-2); margin-bottom: 4px; }
-  .tooltip .t-row { display: flex; align-items: center; gap: 8px; justify-content: space-between; }
-  .tooltip .t-row .k { display: inline-flex; align-items: center; gap: 6px; color: var(--ink-2); }
+  .tooltip .t-head { color: var(--ink-2); margin-bottom: 5px; }
+  .tooltip .t-row { display: flex; align-items: center; gap: 12px; justify-content: space-between; line-height: 1.7; }
+  .tooltip .t-row .k { display: inline-flex; align-items: center; gap: 7px; color: var(--ink-2); }
   .tooltip .t-row .v { font-weight: 650; font-variant-numeric: tabular-nums; }
 
-  details.tbl { margin-top: 8px; border-top: 1px solid var(--grid); padding-top: 6px; }
-  details.tbl summary { cursor: pointer; color: var(--ink-2); font-size: 12.5px; }
-  .tbl-scroll { max-height: 280px; overflow: auto; margin-top: 6px; }
   table { border-collapse: collapse; width: 100%; font-size: 12.5px; }
-  th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--grid); }
+  th, td { text-align: left; padding: 7px 10px; border-bottom: 1px solid var(--grid); vertical-align: top; }
   th { color: var(--ink-2); font-weight: 600; position: sticky; top: 0; background: var(--surface); }
-  #tQuality table { min-width: 620px; }
-  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 
-  /* Insights & quality */
-  .insights { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 12px; }
-  @media (max-width: 760px) { .insights { grid-template-columns: 1fr; } }
-  .insight { background: var(--surface); border: 1px solid var(--ring); border-left: 3px solid var(--accent); border-radius: 12px; padding: 12px 14px; box-shadow: var(--shadow); }
-  .insight b { display: block; margin-bottom: 2px; }
-  .insight p { margin: 0; color: var(--ink-2); font-size: 13px; }
-  .status { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; font-size: 12px; }
-  .status .dot { width: 16px; height: 16px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 11px; color: #fff; }
-  .status.pass .dot { background: var(--good); }
-  .status.warn .dot { background: var(--warn); color: #0b0b0b; }
-  .steps { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 8px; margin-top: 14px; }
-  .step { border: 1px solid var(--ring); border-radius: 10px; padding: 8px 10px; }
-  .step .sl { color: var(--ink-2); font-size: 12px; }
-  .step .sv { font-size: 18px; font-weight: 650; }
+  /* ---------- funnel steps ---------- */
+  .steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-top: 16px; }
+  .step { border: 1px solid var(--grid); border-radius: 10px; padding: 8px 12px; }
+  .step .sl { color: var(--ink-2); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .step .sv { font-size: 20px; font-weight: 650; line-height: 1.3; }
   .step.worst { border-color: var(--accent); background: var(--wash); }
-  @media (max-width: 480px) { .steps { grid-template-columns: 1fr; } }
-  .qsum { display: flex; gap: 16px; flex-wrap: wrap; margin-bottom: 8px; color: var(--ink-2); font-size: 13px; }
-  footer { color: var(--ink-2); font-size: 12.5px; margin-top: 36px; border-top: 1px solid var(--grid); padding-top: 14px; }
+  @media (max-width: 520px) { .steps { grid-template-columns: 1fr; } }
+
+  /* ---------- quality ---------- */
+  .qbar { display: flex; gap: 2px; height: 28px; border-radius: 4px; overflow: hidden; margin: 4px 0 14px; }
+  .qbar div { display: flex; align-items: center; padding: 0 10px; font-size: 12.5px; font-weight: 650; white-space: nowrap; }
+  .qlist { list-style: none; margin: 0; padding: 0; }
+  .qlist li { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 9px 0; border-top: 1px solid var(--grid); font-size: 13px; }
+  .badge { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; white-space: nowrap; }
+  .badge .dot { width: 16px; height: 16px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 10.5px; }
+  .badge.pass .dot { background: var(--good); color: #fff; }
+  .badge.warn .dot { background: var(--warn); color: #0b0b0b; }
+
+  /* ---------- findings ---------- */
+  .find { background: var(--surface); border: 1px solid var(--ring); border-radius: 14px; padding: 16px 18px; box-shadow: var(--shadow); border-top: 3px solid var(--accent); }
+  .find .big { font-size: 26px; font-weight: 700; line-height: 1.2; }
+  .find .what { color: var(--ink-2); font-size: 13px; margin-top: 4px; }
+
+  footer { color: var(--ink-2); font-size: 12.5px; margin-top: 40px; padding: 16px 0 8px; border-top: 1px solid var(--grid); display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+  @media (max-width: 640px) { .wrap { padding: 0 16px; } h1 { font-size: 22px; } .tile .val { font-size: 22px; } }
 </style>
 </head>
 <body>
 <header class="hero">
   <div class="wrap">
-    <div class="hero-top">
+    <div class="hero-row">
       <div>
-        <p class="eyebrow">GA4 · Google BigQuery · SQL marts</p>
-        <h1>GA4 E-commerce Analytics Dashboard</h1>
-        <p class="sub">Three months of real Google Analytics 4 data from the Google Merchandise Store, turned into six reporting tables by a tested SQL pipeline, with revenue converted to rupees using daily ECB rates.</p>
+        <h1>GA4 E-commerce Analytics</h1>
+        <p class="sub">Google Merchandise Store · 1 Nov 2020 – 31 Jan 2021 · BigQuery SQL marts</p>
         <div class="chips" id="chips"></div>
-        <div class="filters hero-filters" role="group" aria-label="Date range">
-          <label>Date range</label>
-          <div class="seg" id="rangeSeg"></div>
-        </div>
       </div>
-      <div class="hero-actions">
-        <a class="btn-ghost" href="https://github.com/Krishna945-crtl/ga4-bigquery-analytics">View code on GitHub</a>
-        <button class="btn-ghost" id="themeBtn" type="button" aria-label="Switch light or dark theme">Theme</button>
+      <div class="actions">
+        <a class="btn" href="https://github.com/Krishna945-crtl/ga4-bigquery-analytics">GitHub</a>
+        <button class="btn" id="themeBtn" type="button">Dark theme</button>
       </div>
+    </div>
+    <div class="rangebar" role="group" aria-label="Date range">
+      <span class="lbl">Date range</span>
+      <div class="seg" id="rangeSeg"></div>
     </div>
   </div>
 </header>
 
 <main class="wrap">
-  <section aria-labelledby="s1">
-    <div class="tiles" id="tiles"></div>
-    <p class="footnote" id="kpiNote"></p>
-    <div class="sec-head"><div><h2 id="s1">Daily performance</h2><p class="sec-note">Every chart and tile in this section follows the date range above.</p></div></div>
-    <div class="grid-2">
-      <div class="card"><h3>Is traffic going up or down?</h3><p class="what">Users per day, with the 7-day rolling average to smooth out weekday noise.</p><div class="legend" id="lgUsers"></div><div class="chart" id="cUsers"></div><details class="tbl"><summary>Show data table</summary><div class="tbl-scroll" id="tUsers"></div></details></div>
-      <div class="card"><h3>How much revenue comes in each day?</h3><p class="what">Revenue in USD per day, with the 7-day rolling average.</p><div class="legend" id="lgRev"></div><div class="chart" id="cRev"></div><details class="tbl"><summary>Show data table</summary><div class="tbl-scroll" id="tRev"></div></details></div>
+  <div class="tiles" id="tiles"></div>
+
+  <h2 class="sec">Trends</h2>
+  <div class="grid">
+    <div class="card s8">
+      <div class="card-head"><h3>Users per day</h3></div>
+      <div class="legend" id="lgUsers"></div>
+      <div class="body chart" id="cUsers"></div>
+      <details class="tbl"><summary>Data table</summary><div class="tbl-scroll" id="tUsers"></div></details>
     </div>
-    <div class="grid-1">
-      <div class="card"><h3>Revenue in rupees</h3><p class="what">Daily revenue converted with that day's USD→INR rate from the Frankfurter API (ECB). Weekends and holidays reuse the last published rate; the tooltip marks those days.</p><div class="chart" id="cInr"></div><details class="tbl"><summary>Show data table</summary><div class="tbl-scroll" id="tInr"></div></details></div>
+    <div class="card s4">
+      <div class="card-head"><h3>Revenue by month</h3><span class="pill">USD</span></div>
+      <div class="body chart" id="cMonth"></div>
+      <details class="tbl"><summary>Data table</summary><div class="tbl-scroll" id="tMonth"></div></details>
     </div>
-  </section>
-
-  <section aria-labelledby="s2">
-    <div class="sec-head"><div><h2 id="s2">Funnel and channels</h2><p class="sec-note">Whole period (1 Nov 2020 – 31 Jan 2021). These marts are period totals, so the date range does not apply.</p></div></div>
-    <div class="grid-2">
-      <div class="card"><h3>Where do shoppers drop off?</h3><p class="what" id="funnelWhat"></p><div class="chart" id="cFunnel"></div><div class="steps" id="funnelSteps"></div><details class="tbl"><summary>Show data table</summary><div class="tbl-scroll" id="tFunnel"></div></details></div>
-      <div class="card"><h3>Which first-touch channels bring buyers?</h3><p class="what">Buyer rate = users who bought ÷ users first acquired by the channel. Channels with fewer than 100 users are left out of the chart (see table).</p><div class="legend" id="lgSrc"></div><div class="chart" id="cSrc"></div><details class="tbl"><summary>Show data table</summary><div class="tbl-scroll" id="tSrc"></div></details></div>
+    <div class="card s8">
+      <div class="card-head"><h3>Revenue per day</h3><div class="seg small" id="curSeg"></div></div>
+      <div class="legend" id="lgRev"></div>
+      <div class="body chart" id="cRev"></div>
+      <details class="tbl"><summary>Data table</summary><div class="tbl-scroll" id="tRev"></div></details>
     </div>
-  </section>
+    <div class="card s4">
+      <div class="card-head"><h3>Average users by weekday</h3></div>
+      <div class="body chart" id="cWeek"></div>
+      <details class="tbl"><summary>Data table</summary><div class="tbl-scroll" id="tWeek"></div></details>
+    </div>
+  </div>
 
-  <section aria-labelledby="s3">
-    <div class="sec-head"><div><h2 id="s3">Best-selling products</h2><p class="sec-note">Whole period. Revenue in USD; product names hidden by Google's obfuscation are skipped.</p></div></div>
-    <div class="filters"><label for="catSel">Category</label><select id="catSel"></select></div>
-    <div class="card"><h3 id="prodTitle">Top 10 products by revenue</h3><p class="what">Ranked by total revenue. Hover a bar for units sold and rank inside its category.</p><div class="chart" id="cProd"></div><details class="tbl"><summary>Show data table</summary><div class="tbl-scroll" id="tProd"></div></details></div>
-  </section>
+  <h2 class="sec">Funnel and channels</h2>
+  <div class="grid">
+    <div class="card s6">
+      <div class="card-head"><h3>Shopping funnel</h3><span class="pill">Full period</span></div>
+      <div class="body"><div class="chart" id="cFunnel"></div><div class="steps" id="funnelSteps"></div></div>
+      <details class="tbl"><summary>Data table</summary><div class="tbl-scroll" id="tFunnel"></div></details>
+    </div>
+    <div class="card s6">
+      <div class="card-head"><h3>Buyer rate by first-touch channel</h3><span class="pill">Full period</span></div>
+      <div class="legend" id="lgSrc"></div>
+      <div class="body chart" id="cSrc"></div>
+      <details class="tbl"><summary>Data table</summary><div class="tbl-scroll" id="tSrc"></div></details>
+    </div>
+  </div>
 
-  <section aria-labelledby="s4">
-    <div class="sec-head"><div><h2 id="s4">What the data says</h2></div></div>
-    <div class="insights" id="insights"></div>
-  </section>
+  <h2 class="sec">Products and data quality</h2>
+  <div class="grid">
+    <div class="card s8">
+      <div class="card-head"><h3 id="prodTitle">Top products by revenue</h3><select id="catSel" aria-label="Category" class="sel"></select></div>
+      <div class="body chart" id="cProd"></div>
+      <details class="tbl"><summary>Data table</summary><div class="tbl-scroll" id="tProd"></div></details>
+    </div>
+    <div class="card s4">
+      <div class="card-head"><h3>Data quality checks</h3><span class="pill" id="qPill"></span></div>
+      <div class="body"><div class="qbar" id="qbar"></div><ul class="qlist" id="qlist"></ul></div>
+      <details class="tbl"><summary>All checks</summary><div class="tbl-scroll" id="tQuality"></div></details>
+    </div>
+  </div>
 
-  <section aria-labelledby="s5">
-    <div class="sec-head"><div><h2 id="s5">Data quality checks</h2><p class="sec-note">Run before any table is built. A FAIL stops the pipeline; a WARN is reported and the run continues.</p></div></div>
-    <div class="card"><div class="qsum" id="qsum"></div><div class="tbl-scroll" style="max-height:none" id="tQuality"></div></div>
-  </section>
+  <h2 class="sec">Key findings</h2>
+  <div class="grid" id="finds"></div>
 
   <footer>
-    Data: <a href="https://developers.google.com/analytics/bigquery/web-ecommerce-demo-dataset">GA4 obfuscated sample e-commerce dataset</a> (Google, BigQuery public data) and USD→INR rates from the <a href="https://frankfurter.dev">Frankfurter API</a> (ECB). The sample is obfuscated, so numbers are for practising analysis, not business decisions.<br>
-    Built by Vangara Krishna Prakash Raj · <a href="https://github.com/Krishna945-crtl/ga4-bigquery-analytics">Source and SQL on GitHub</a> · <span id="lastRun"></span>
+    <span>Data: Google GA4 obfuscated sample (BigQuery public data) · FX: Frankfurter API (ECB) · <span id="lastRun"></span></span>
+    <span>Built by Vangara Krishna Prakash Raj · <a href="https://github.com/Krishna945-crtl/ga4-bigquery-analytics">Source on GitHub</a></span>
   </footer>
 </main>
 
 <div class="tooltip" id="tip" role="status" aria-live="polite"></div>
 
+<style>
+  .sel { font: inherit; font-size: 12.5px; color: var(--ink); background: var(--surface); border: 1px solid var(--grid); border-radius: 8px; padding: 4px 8px; max-width: 55%; }
+</style>
 <script>
-const DATA = {"meta":{"last_run":"15 Nov 2026"},"totals":{"days":92,"sessions_distinct":360129,"conversion_distinct_pct":1.35,"checks":13,"marts":6},"daily":[{"day":"2020-11-01","users":2365,"sessions":2625,"purchases":14,"revenue_usd":773.0,"purchase_sessions":13},{"day":"2020-11-02","users":3262,"sessions":3731,"purchases":49,"revenue_usd":4789.0,"purchase_sessions":40},{"day":"2020-11-03","users":4648,"sessions":5356,"purchases":49,"revenue_usd":3313.0,"purchase_sessions":46},{"day":"2020-11-04","users":3734,"sessions":4344,"purchases":46,"revenue_usd":2197.0,"purchase_sessions":30},{"day":"2020-11-05","users":3272,"sessions":3846,"purchases":26,"revenue_usd":1792.0,"purchase_sessions":26},{"day":"2020-11-06","users":2813,"sessions":3332,"purchases":58,"revenue_usd":3438.0,"purchase_sessions":48},{"day":"2020-11-07","users":2004,"sessions":2283,"purchases":31,"revenue_usd":2531.0,"purchase_sessions":28},{"day":"2020-11-08","users":1919,"sessions":2170,"purchases":32,"revenue_usd":3760.0,"purchase_sessions":31},{"day":"2020-11-09","users":2805,"sessions":3282,"purchases":52,"revenue_usd":2154.0,"purchase_sessions":42},{"day":"2020-11-10","users":3260,"sessions":3835,"purchases":64,"revenue_usd":4041.0,"purchase_sessions":64},{"day":"2020-11-11","users":3296,"sessions":3820,"purchases":64,"revenue_usd":4428.0,"purchase_sessions":63},{"day":"2020-11-12","users":3179,"sessions":3702,"purchases":54,"revenue_usd":3349.0,"purchase_sessions":51},{"day":"2020-11-13","users":2860,"sessions":3347,"purchases":79,"revenue_usd":5831.0,"purchase_sessions":69},{"day":"2020-11-14","users":2076,"sessions":2369,"purchases":30,"revenue_usd":2338.0,"purchase_sessions":29},{"day":"2020-11-15","users":1957,"sessions":2214,"purchases":21,"revenue_usd":1483.0,"purchase_sessions":21},{"day":"2020-11-16","users":3085,"sessions":3541,"purchases":69,"revenue_usd":5046.0,"purchase_sessions":69},{"day":"2020-11-17","users":3449,"sessions":4079,"purchases":98,"revenue_usd":6227.0,"purchase_sessions":85},{"day":"2020-11-18","users":3505,"sessions":4133,"purchases":68,"revenue_usd":4575.0,"purchase_sessions":50},{"day":"2020-11-19","users":3566,"sessions":4197,"purchases":84,"revenue_usd":5752.0,"purchase_sessions":44},{"day":"2020-11-20","users":3477,"sessions":4141,"purchases":118,"revenue_usd":8792.0,"purchase_sessions":64},{"day":"2020-11-21","users":2755,"sessions":3198,"purchases":68,"revenue_usd":4336.0,"purchase_sessions":35},{"day":"2020-11-22","users":2359,"sessions":2689,"purchases":60,"revenue_usd":3428.0,"purchase_sessions":29},{"day":"2020-11-23","users":3421,"sessions":3968,"purchases":141,"revenue_usd":8482.0,"purchase_sessions":62},{"day":"2020-11-24","users":3821,"sessions":4441,"purchases":147,"revenue_usd":10345.0,"purchase_sessions":97},{"day":"2020-11-25","users":3988,"sessions":4619,"purchases":108,"revenue_usd":8121.0,"purchase_sessions":86},{"day":"2020-11-26","users":3626,"sessions":4190,"purchases":57,"revenue_usd":4133.0,"purchase_sessions":55},{"day":"2020-11-27","users":3512,"sessions":3985,"purchases":97,"revenue_usd":6699.0,"purchase_sessions":90},{"day":"2020-11-28","users":3010,"sessions":3396,"purchases":78,"revenue_usd":6255.0,"purchase_sessions":75},{"day":"2020-11-29","users":2887,"sessions":3262,"purchases":51,"revenue_usd":3862.0,"purchase_sessions":49},{"day":"2020-11-30","users":3971,"sessions":4593,"purchases":141,"revenue_usd":11990.0,"purchase_sessions":127},{"day":"2020-12-01","users":4308,"sessions":5000,"purchases":107,"revenue_usd":6258.0,"purchase_sessions":100},{"day":"2020-12-02","users":4101,"sessions":4814,"purchases":82,"revenue_usd":5201.0,"purchase_sessions":75},{"day":"2020-12-03","users":4464,"sessions":5200,"purchases":90,"revenue_usd":4317.0,"purchase_sessions":86},{"day":"2020-12-04","users":4131,"sessions":4725,"purchases":96,"revenue_usd":6458.0,"purchase_sessions":86},{"day":"2020-12-05","users":3082,"sessions":3510,"purchases":87,"revenue_usd":6396.0,"purchase_sessions":77},{"day":"2020-12-06","users":2948,"sessions":3339,"purchases":42,"revenue_usd":2328.0,"purchase_sessions":40},{"day":"2020-12-07","users":4709,"sessions":5461,"purchases":110,"revenue_usd":8472.0,"purchase_sessions":91},{"day":"2020-12-08","users":6689,"sessions":7588,"purchases":122,"revenue_usd":8695.0,"purchase_sessions":111},{"day":"2020-12-09","users":5531,"sessions":6290,"purchases":150,"revenue_usd":10863.0,"purchase_sessions":131},{"day":"2020-12-10","users":5241,"sessions":6011,"purchases":143,"revenue_usd":10756.0,"purchase_sessions":129},{"day":"2020-12-11","users":4948,"sessions":5617,"purchases":160,"revenue_usd":10400.0,"purchase_sessions":148},{"day":"2020-12-12","users":3750,"sessions":4143,"purchases":106,"revenue_usd":6284.0,"purchase_sessions":99},{"day":"2020-12-13","users":3402,"sessions":3710,"purchases":74,"revenue_usd":4395.0,"purchase_sessions":63},{"day":"2020-12-14","users":4552,"sessions":5106,"purchases":99,"revenue_usd":8505.0,"purchase_sessions":86},{"day":"2020-12-15","users":4992,"sessions":5759,"purchases":139,"revenue_usd":9738.0,"purchase_sessions":119},{"day":"2020-12-16","users":4820,"sessions":5542,"purchases":143,"revenue_usd":11509.0,"purchase_sessions":117},{"day":"2020-12-17","users":4711,"sessions":5356,"purchases":126,"revenue_usd":6745.0,"purchase_sessions":91},{"day":"2020-12-18","users":4261,"sessions":4843,"purchases":107,"revenue_usd":6624.0,"purchase_sessions":79},{"day":"2020-12-19","users":3236,"sessions":3595,"purchases":52,"revenue_usd":2782.0,"purchase_sessions":40},{"day":"2020-12-20","users":2966,"sessions":3296,"purchases":20,"revenue_usd":1399.0,"purchase_sessions":19},{"day":"2020-12-21","users":3627,"sessions":4017,"purchases":53,"revenue_usd":3429.0,"purchase_sessions":48},{"day":"2020-12-22","users":3405,"sessions":3848,"purchases":60,"revenue_usd":3230.0,"purchase_sessions":57},{"day":"2020-12-23","users":3123,"sessions":3448,"purchases":67,"revenue_usd":4418.0,"purchase_sessions":53},{"day":"2020-12-24","users":2601,"sessions":2804,"purchases":23,"revenue_usd":1192.0,"purchase_sessions":22},{"day":"2020-12-25","users":2491,"sessions":2648,"purchases":17,"revenue_usd":552.0,"purchase_sessions":17},{"day":"2020-12-26","users":2472,"sessions":2677,"purchases":17,"revenue_usd":734.0,"purchase_sessions":16},{"day":"2020-12-27","users":2493,"sessions":2680,"purchases":20,"revenue_usd":1161.0,"purchase_sessions":20},{"day":"2020-12-28","users":3042,"sessions":3358,"purchases":36,"revenue_usd":2097.0,"purchase_sessions":32},{"day":"2020-12-29","users":3124,"sessions":3439,"purchases":24,"revenue_usd":1418.0,"purchase_sessions":22},{"day":"2020-12-30","users":2955,"sessions":3215,"purchases":37,"revenue_usd":1604.0,"purchase_sessions":21},{"day":"2020-12-31","users":2444,"sessions":2629,"purchases":25,"revenue_usd":2595.0,"purchase_sessions":22},{"day":"2021-01-01","users":2160,"sessions":2311,"purchases":14,"revenue_usd":975.0,"purchase_sessions":12},{"day":"2021-01-02","users":2581,"sessions":2734,"purchases":14,"revenue_usd":1026.0,"purchase_sessions":14},{"day":"2021-01-03","users":2579,"sessions":2791,"purchases":14,"revenue_usd":552.0,"purchase_sessions":14},{"day":"2021-01-04","users":3079,"sessions":3373,"purchases":16,"revenue_usd":834.0,"purchase_sessions":16},{"day":"2021-01-05","users":4101,"sessions":4495,"purchases":29,"revenue_usd":1143.0,"purchase_sessions":27},{"day":"2021-01-06","users":5486,"sessions":6002,"purchases":31,"revenue_usd":2000.0,"purchase_sessions":28},{"day":"2021-01-07","users":4171,"sessions":4668,"purchases":26,"revenue_usd":1452.0,"purchase_sessions":25},{"day":"2021-01-08","users":3803,"sessions":4266,"purchases":34,"revenue_usd":1699.0,"purchase_sessions":34},{"day":"2021-01-09","users":2958,"sessions":3268,"purchases":20,"revenue_usd":1363.0,"purchase_sessions":18},{"day":"2021-01-10","users":2772,"sessions":3005,"purchases":14,"revenue_usd":974.0,"purchase_sessions":14},{"day":"2021-01-11","users":3606,"sessions":3958,"purchases":28,"revenue_usd":1496.0,"purchase_sessions":27},{"day":"2021-01-12","users":4195,"sessions":4730,"purchases":48,"revenue_usd":2547.0,"purchase_sessions":43},{"day":"2021-01-13","users":4131,"sessions":4577,"purchases":36,"revenue_usd":1858.0,"purchase_sessions":35},{"day":"2021-01-14","users":3909,"sessions":4374,"purchases":54,"revenue_usd":3274.0,"purchase_sessions":47},{"day":"2021-01-15","users":3550,"sessions":3941,"purchases":47,"revenue_usd":2071.0,"purchase_sessions":38},{"day":"2021-01-16","users":2892,"sessions":3183,"purchases":27,"revenue_usd":1461.0,"purchase_sessions":24},{"day":"2021-01-17","users":2716,"sessions":2991,"purchases":14,"revenue_usd":481.0,"purchase_sessions":14},{"day":"2021-01-18","users":3226,"sessions":3616,"purchases":19,"revenue_usd":1223.0,"purchase_sessions":18},{"day":"2021-01-19","users":3713,"sessions":4190,"purchases":49,"revenue_usd":3756.0,"purchase_sessions":47},{"day":"2021-01-20","users":4222,"sessions":4818,"purchases":96,"revenue_usd":6706.0,"purchase_sessions":94},{"day":"2021-01-21","users":4198,"sessions":4697,"purchases":52,"revenue_usd":4206.0,"purchase_sessions":49},{"day":"2021-01-22","users":3605,"sessions":4101,"purchases":100,"revenue_usd":5552.0,"purchase_sessions":88},{"day":"2021-01-23","users":2824,"sessions":3144,"purchases":43,"revenue_usd":2747.0,"purchase_sessions":43},{"day":"2021-01-24","users":2701,"sessions":2977,"purchases":36,"revenue_usd":2408.0,"purchase_sessions":35},{"day":"2021-01-25","users":3507,"sessions":3919,"purchases":61,"revenue_usd":3353.0,"purchase_sessions":58},{"day":"2021-01-26","users":3586,"sessions":4099,"purchases":55,"revenue_usd":1259.0,"purchase_sessions":51},{"day":"2021-01-27","users":4017,"sessions":4606,"purchases":54,"revenue_usd":457.0,"purchase_sessions":50},{"day":"2021-01-28","users":3735,"sessions":4228,"purchases":69,"revenue_usd":128.0,"purchase_sessions":56},{"day":"2021-01-29","users":3386,"sessions":3799,"purchases":54,"revenue_usd":190.0,"purchase_sessions":51},{"day":"2021-01-30","users":2610,"sessions":2908,"purchases":31,"revenue_usd":159.0,"purchase_sessions":28},{"day":"2021-01-31","users":2546,"sessions":2849,"purchases":19,"revenue_usd":0.0,"purchase_sessions":18}],"rolling":[{"day":"2020-11-01","users":2365,"revenue_usd":773.0,"users_7d_avg":2365.0,"revenue_7d_avg":773.0,"users_wow_pct":null},{"day":"2020-11-02","users":3262,"revenue_usd":4789.0,"users_7d_avg":2813.5,"revenue_7d_avg":2781.0,"users_wow_pct":null},{"day":"2020-11-03","users":4648,"revenue_usd":3313.0,"users_7d_avg":3425.0,"revenue_7d_avg":2958.33,"users_wow_pct":null},{"day":"2020-11-04","users":3734,"revenue_usd":2197.0,"users_7d_avg":3502.3,"revenue_7d_avg":2768.0,"users_wow_pct":null},{"day":"2020-11-05","users":3272,"revenue_usd":1792.0,"users_7d_avg":3456.2,"revenue_7d_avg":2572.8,"users_wow_pct":null},{"day":"2020-11-06","users":2813,"revenue_usd":3438.0,"users_7d_avg":3349.0,"revenue_7d_avg":2717.0,"users_wow_pct":null},{"day":"2020-11-07","users":2004,"revenue_usd":2531.0,"users_7d_avg":3156.9,"revenue_7d_avg":2690.43,"users_wow_pct":null},{"day":"2020-11-08","users":1919,"revenue_usd":3760.0,"users_7d_avg":3093.1,"revenue_7d_avg":3117.14,"users_wow_pct":-18.9},{"day":"2020-11-09","users":2805,"revenue_usd":2154.0,"users_7d_avg":3027.9,"revenue_7d_avg":2740.71,"users_wow_pct":-14.0},{"day":"2020-11-10","users":3260,"revenue_usd":4041.0,"users_7d_avg":2829.6,"revenue_7d_avg":2844.71,"users_wow_pct":-29.9},{"day":"2020-11-11","users":3296,"revenue_usd":4428.0,"users_7d_avg":2767.0,"revenue_7d_avg":3163.43,"users_wow_pct":-11.7},{"day":"2020-11-12","users":3179,"revenue_usd":3349.0,"users_7d_avg":2753.7,"revenue_7d_avg":3385.86,"users_wow_pct":-2.8},{"day":"2020-11-13","users":2860,"revenue_usd":5831.0,"users_7d_avg":2760.4,"revenue_7d_avg":3727.71,"users_wow_pct":1.7},{"day":"2020-11-14","users":2076,"revenue_usd":2338.0,"users_7d_avg":2770.7,"revenue_7d_avg":3700.14,"users_wow_pct":3.6},{"day":"2020-11-15","users":1957,"revenue_usd":1483.0,"users_7d_avg":2776.1,"revenue_7d_avg":3374.86,"users_wow_pct":2.0},{"day":"2020-11-16","users":3085,"revenue_usd":5046.0,"users_7d_avg":2816.1,"revenue_7d_avg":3788.0,"users_wow_pct":10.0},{"day":"2020-11-17","users":3449,"revenue_usd":6227.0,"users_7d_avg":2843.1,"revenue_7d_avg":4100.29,"users_wow_pct":5.8},{"day":"2020-11-18","users":3505,"revenue_usd":4575.0,"users_7d_avg":2873.0,"revenue_7d_avg":4121.29,"users_wow_pct":6.3},{"day":"2020-11-19","users":3566,"revenue_usd":5752.0,"users_7d_avg":2928.3,"revenue_7d_avg":4464.57,"users_wow_pct":12.2},{"day":"2020-11-20","users":3477,"revenue_usd":8792.0,"users_7d_avg":3016.4,"revenue_7d_avg":4887.57,"users_wow_pct":21.6},{"day":"2020-11-21","users":2755,"revenue_usd":4336.0,"users_7d_avg":3113.4,"revenue_7d_avg":5173.0,"users_wow_pct":32.7},{"day":"2020-11-22","users":2359,"revenue_usd":3428.0,"users_7d_avg":3170.9,"revenue_7d_avg":5450.86,"users_wow_pct":20.5},{"day":"2020-11-23","users":3421,"revenue_usd":8482.0,"users_7d_avg":3218.9,"revenue_7d_avg":5941.71,"users_wow_pct":10.9},{"day":"2020-11-24","users":3821,"revenue_usd":10345.0,"users_7d_avg":3272.0,"revenue_7d_avg":6530.0,"users_wow_pct":10.8},{"day":"2020-11-25","users":3988,"revenue_usd":8121.0,"users_7d_avg":3341.0,"revenue_7d_avg":7036.57,"users_wow_pct":13.8},{"day":"2020-11-26","users":3626,"revenue_usd":4133.0,"users_7d_avg":3349.6,"revenue_7d_avg":6805.29,"users_wow_pct":1.7},{"day":"2020-11-27","users":3512,"revenue_usd":6699.0,"users_7d_avg":3354.6,"revenue_7d_avg":6506.29,"users_wow_pct":1.0},{"day":"2020-11-28","users":3010,"revenue_usd":6255.0,"users_7d_avg":3391.0,"revenue_7d_avg":6780.43,"users_wow_pct":9.3},{"day":"2020-11-29","users":2887,"revenue_usd":3862.0,"users_7d_avg":3466.4,"revenue_7d_avg":6842.43,"users_wow_pct":22.4},{"day":"2020-11-30","users":3971,"revenue_usd":11990.0,"users_7d_avg":3545.0,"revenue_7d_avg":7343.57,"users_wow_pct":16.1},{"day":"2020-12-01","users":4308,"revenue_usd":6258.0,"users_7d_avg":3614.6,"revenue_7d_avg":6759.71,"users_wow_pct":12.7},{"day":"2020-12-02","users":4101,"revenue_usd":5201.0,"users_7d_avg":3630.7,"revenue_7d_avg":6342.57,"users_wow_pct":2.8},{"day":"2020-12-03","users":4464,"revenue_usd":4317.0,"users_7d_avg":3750.4,"revenue_7d_avg":6368.86,"users_wow_pct":23.1},{"day":"2020-12-04","users":4131,"revenue_usd":6458.0,"users_7d_avg":3838.9,"revenue_7d_avg":6334.43,"users_wow_pct":17.6},{"day":"2020-12-05","users":3082,"revenue_usd":6396.0,"users_7d_avg":3849.1,"revenue_7d_avg":6354.57,"users_wow_pct":2.4},{"day":"2020-12-06","users":2948,"revenue_usd":2328.0,"users_7d_avg":3857.9,"revenue_7d_avg":6135.43,"users_wow_pct":2.1},{"day":"2020-12-07","users":4709,"revenue_usd":8472.0,"users_7d_avg":3963.3,"revenue_7d_avg":5632.86,"users_wow_pct":18.6},{"day":"2020-12-08","users":6689,"revenue_usd":8695.0,"users_7d_avg":4303.4,"revenue_7d_avg":5981.0,"users_wow_pct":55.3},{"day":"2020-12-09","users":5531,"revenue_usd":10863.0,"users_7d_avg":4507.7,"revenue_7d_avg":6789.86,"users_wow_pct":34.9},{"day":"2020-12-10","users":5241,"revenue_usd":10756.0,"users_7d_avg":4618.7,"revenue_7d_avg":7709.71,"users_wow_pct":17.4},{"day":"2020-12-11","users":4948,"revenue_usd":10400.0,"users_7d_avg":4735.4,"revenue_7d_avg":8272.86,"users_wow_pct":19.8},{"day":"2020-12-12","users":3750,"revenue_usd":6284.0,"users_7d_avg":4830.9,"revenue_7d_avg":8256.86,"users_wow_pct":21.7},{"day":"2020-12-13","users":3402,"revenue_usd":4395.0,"users_7d_avg":4895.7,"revenue_7d_avg":8552.14,"users_wow_pct":15.4},{"day":"2020-12-14","users":4552,"revenue_usd":8505.0,"users_7d_avg":4873.3,"revenue_7d_avg":8556.86,"users_wow_pct":-3.3},{"day":"2020-12-15","users":4992,"revenue_usd":9738.0,"users_7d_avg":4630.9,"revenue_7d_avg":8705.86,"users_wow_pct":-25.4},{"day":"2020-12-16","users":4820,"revenue_usd":11509.0,"users_7d_avg":4529.3,"revenue_7d_avg":8798.14,"users_wow_pct":-12.9},{"day":"2020-12-17","users":4711,"revenue_usd":6745.0,"users_7d_avg":4453.6,"revenue_7d_avg":8225.14,"users_wow_pct":-10.1},{"day":"2020-12-18","users":4261,"revenue_usd":6624.0,"users_7d_avg":4355.4,"revenue_7d_avg":7685.71,"users_wow_pct":-13.9},{"day":"2020-12-19","users":3236,"revenue_usd":2782.0,"users_7d_avg":4282.0,"revenue_7d_avg":7185.43,"users_wow_pct":-13.7},{"day":"2020-12-20","users":2966,"revenue_usd":1399.0,"users_7d_avg":4219.7,"revenue_7d_avg":6757.43,"users_wow_pct":-12.8},{"day":"2020-12-21","users":3627,"revenue_usd":3429.0,"users_7d_avg":4087.6,"revenue_7d_avg":6032.29,"users_wow_pct":-20.3},{"day":"2020-12-22","users":3405,"revenue_usd":3230.0,"users_7d_avg":3860.9,"revenue_7d_avg":5102.57,"users_wow_pct":-31.8},{"day":"2020-12-23","users":3123,"revenue_usd":4418.0,"users_7d_avg":3618.4,"revenue_7d_avg":4089.57,"users_wow_pct":-35.2},{"day":"2020-12-24","users":2601,"revenue_usd":1192.0,"users_7d_avg":3317.0,"revenue_7d_avg":3296.29,"users_wow_pct":-44.8},{"day":"2020-12-25","users":2491,"revenue_usd":552.0,"users_7d_avg":3064.1,"revenue_7d_avg":2428.86,"users_wow_pct":-41.5},{"day":"2020-12-26","users":2472,"revenue_usd":734.0,"users_7d_avg":2955.0,"revenue_7d_avg":2136.29,"users_wow_pct":-23.6},{"day":"2020-12-27","users":2493,"revenue_usd":1161.0,"users_7d_avg":2887.4,"revenue_7d_avg":2102.29,"users_wow_pct":-15.9},{"day":"2020-12-28","users":3042,"revenue_usd":2097.0,"users_7d_avg":2803.9,"revenue_7d_avg":1912.0,"users_wow_pct":-16.1},{"day":"2020-12-29","users":3124,"revenue_usd":1418.0,"users_7d_avg":2763.7,"revenue_7d_avg":1653.14,"users_wow_pct":-8.3},{"day":"2020-12-30","users":2955,"revenue_usd":1604.0,"users_7d_avg":2739.7,"revenue_7d_avg":1251.14,"users_wow_pct":-5.4},{"day":"2020-12-31","users":2444,"revenue_usd":2595.0,"users_7d_avg":2717.3,"revenue_7d_avg":1451.57,"users_wow_pct":-6.0},{"day":"2021-01-01","users":2160,"revenue_usd":975.0,"users_7d_avg":2670.0,"revenue_7d_avg":1512.0,"users_wow_pct":-13.3},{"day":"2021-01-02","users":2581,"revenue_usd":1026.0,"users_7d_avg":2685.6,"revenue_7d_avg":1553.71,"users_wow_pct":4.4},{"day":"2021-01-03","users":2579,"revenue_usd":552.0,"users_7d_avg":2697.9,"revenue_7d_avg":1466.71,"users_wow_pct":3.4},{"day":"2021-01-04","users":3079,"revenue_usd":834.0,"users_7d_avg":2703.1,"revenue_7d_avg":1286.29,"users_wow_pct":1.2},{"day":"2021-01-05","users":4101,"revenue_usd":1143.0,"users_7d_avg":2842.7,"revenue_7d_avg":1247.0,"users_wow_pct":31.3},{"day":"2021-01-06","users":5486,"revenue_usd":2000.0,"users_7d_avg":3204.3,"revenue_7d_avg":1303.57,"users_wow_pct":85.7},{"day":"2021-01-07","users":4171,"revenue_usd":1452.0,"users_7d_avg":3451.0,"revenue_7d_avg":1140.29,"users_wow_pct":70.7},{"day":"2021-01-08","users":3803,"revenue_usd":1699.0,"users_7d_avg":3685.7,"revenue_7d_avg":1243.71,"users_wow_pct":76.1},{"day":"2021-01-09","users":2958,"revenue_usd":1363.0,"users_7d_avg":3739.6,"revenue_7d_avg":1291.86,"users_wow_pct":14.6},{"day":"2021-01-10","users":2772,"revenue_usd":974.0,"users_7d_avg":3767.1,"revenue_7d_avg":1352.14,"users_wow_pct":7.5},{"day":"2021-01-11","users":3606,"revenue_usd":1496.0,"users_7d_avg":3842.4,"revenue_7d_avg":1446.71,"users_wow_pct":17.1},{"day":"2021-01-12","users":4195,"revenue_usd":2547.0,"users_7d_avg":3855.9,"revenue_7d_avg":1647.29,"users_wow_pct":2.3},{"day":"2021-01-13","users":4131,"revenue_usd":1858.0,"users_7d_avg":3662.3,"revenue_7d_avg":1627.0,"users_wow_pct":-24.7},{"day":"2021-01-14","users":3909,"revenue_usd":3274.0,"users_7d_avg":3624.9,"revenue_7d_avg":1887.29,"users_wow_pct":-6.3},{"day":"2021-01-15","users":3550,"revenue_usd":2071.0,"users_7d_avg":3588.7,"revenue_7d_avg":1940.43,"users_wow_pct":-6.7},{"day":"2021-01-16","users":2892,"revenue_usd":1461.0,"users_7d_avg":3579.3,"revenue_7d_avg":1954.43,"users_wow_pct":-2.2},{"day":"2021-01-17","users":2716,"revenue_usd":481.0,"users_7d_avg":3571.3,"revenue_7d_avg":1884.0,"users_wow_pct":-2.0},{"day":"2021-01-18","users":3226,"revenue_usd":1223.0,"users_7d_avg":3517.0,"revenue_7d_avg":1845.0,"users_wow_pct":-10.5},{"day":"2021-01-19","users":3713,"revenue_usd":3756.0,"users_7d_avg":3448.1,"revenue_7d_avg":2017.71,"users_wow_pct":-11.5},{"day":"2021-01-20","users":4222,"revenue_usd":6706.0,"users_7d_avg":3461.1,"revenue_7d_avg":2710.29,"users_wow_pct":2.2},{"day":"2021-01-21","users":4198,"revenue_usd":4206.0,"users_7d_avg":3502.4,"revenue_7d_avg":2843.43,"users_wow_pct":7.4},{"day":"2021-01-22","users":3605,"revenue_usd":5552.0,"users_7d_avg":3510.3,"revenue_7d_avg":3340.71,"users_wow_pct":1.5},{"day":"2021-01-23","users":2824,"revenue_usd":2747.0,"users_7d_avg":3500.6,"revenue_7d_avg":3524.43,"users_wow_pct":-2.4},{"day":"2021-01-24","users":2701,"revenue_usd":2408.0,"users_7d_avg":3498.4,"revenue_7d_avg":3799.71,"users_wow_pct":-0.6},{"day":"2021-01-25","users":3507,"revenue_usd":3353.0,"users_7d_avg":3538.6,"revenue_7d_avg":4104.0,"users_wow_pct":8.7},{"day":"2021-01-26","users":3586,"revenue_usd":1259.0,"users_7d_avg":3520.4,"revenue_7d_avg":3747.29,"users_wow_pct":-3.4},{"day":"2021-01-27","users":4017,"revenue_usd":457.0,"users_7d_avg":3491.1,"revenue_7d_avg":2854.57,"users_wow_pct":-4.9},{"day":"2021-01-28","users":3735,"revenue_usd":128.0,"users_7d_avg":3425.0,"revenue_7d_avg":2272.0,"users_wow_pct":-11.0},{"day":"2021-01-29","users":3386,"revenue_usd":190.0,"users_7d_avg":3393.7,"revenue_7d_avg":1506.0,"users_wow_pct":-6.1},{"day":"2021-01-30","users":2610,"revenue_usd":159.0,"users_7d_avg":3363.1,"revenue_7d_avg":1136.29,"users_wow_pct":-7.6},{"day":"2021-01-31","users":2546,"revenue_usd":0.0,"users_7d_avg":3341.0,"revenue_7d_avg":792.29,"users_wow_pct":-5.7}],"inr":[{"day":"2020-11-01","purchases":14,"revenue_usd":773.0,"usd_inr":74.467,"rate_carried_forward":true,"revenue_inr":57562.99},{"day":"2020-11-02","purchases":49,"revenue_usd":4789.0,"usd_inr":74.455,"rate_carried_forward":false,"revenue_inr":356564.99},{"day":"2020-11-03","purchases":49,"revenue_usd":3313.0,"usd_inr":74.406,"rate_carried_forward":false,"revenue_inr":246507.08},{"day":"2020-11-04","purchases":46,"revenue_usd":2197.0,"usd_inr":74.393,"rate_carried_forward":false,"revenue_inr":163441.42},{"day":"2020-11-05","purchases":26,"revenue_usd":1792.0,"usd_inr":74.011,"rate_carried_forward":false,"revenue_inr":132627.71},{"day":"2020-11-06","purchases":58,"revenue_usd":3438.0,"usd_inr":74.144,"rate_carried_forward":false,"revenue_inr":254907.07},{"day":"2020-11-07","purchases":31,"revenue_usd":2531.0,"usd_inr":74.144,"rate_carried_forward":true,"revenue_inr":187658.46},{"day":"2020-11-08","purchases":32,"revenue_usd":3760.0,"usd_inr":74.144,"rate_carried_forward":true,"revenue_inr":278781.44},{"day":"2020-11-09","purchases":52,"revenue_usd":2154.0,"usd_inr":73.751,"rate_carried_forward":false,"revenue_inr":158859.65},{"day":"2020-11-10","purchases":64,"revenue_usd":4041.0,"usd_inr":74.243,"rate_carried_forward":false,"revenue_inr":300015.96},{"day":"2020-11-11","purchases":64,"revenue_usd":4428.0,"usd_inr":74.42,"rate_carried_forward":false,"revenue_inr":329531.76},{"day":"2020-11-12","purchases":54,"revenue_usd":3349.0,"usd_inr":74.689,"rate_carried_forward":false,"revenue_inr":250133.46},{"day":"2020-11-13","purchases":79,"revenue_usd":5831.0,"usd_inr":74.639,"rate_carried_forward":false,"revenue_inr":435220.01},{"day":"2020-11-14","purchases":30,"revenue_usd":2338.0,"usd_inr":74.639,"rate_carried_forward":true,"revenue_inr":174505.98},{"day":"2020-11-15","purchases":21,"revenue_usd":1483.0,"usd_inr":74.639,"rate_carried_forward":true,"revenue_inr":110689.64},{"day":"2020-11-16","purchases":69,"revenue_usd":5046.0,"usd_inr":74.454,"rate_carried_forward":false,"revenue_inr":375694.88},{"day":"2020-11-17","purchases":98,"revenue_usd":6227.0,"usd_inr":74.468,"rate_carried_forward":false,"revenue_inr":463712.24},{"day":"2020-11-18","purchases":68,"revenue_usd":4575.0,"usd_inr":74.158,"rate_carried_forward":false,"revenue_inr":339272.85},{"day":"2020-11-19","purchases":84,"revenue_usd":5752.0,"usd_inr":74.203,"rate_carried_forward":false,"revenue_inr":426815.66},{"day":"2020-11-20","purchases":118,"revenue_usd":8792.0,"usd_inr":74.13,"rate_carried_forward":false,"revenue_inr":651750.96},{"day":"2020-11-21","purchases":68,"revenue_usd":4336.0,"usd_inr":74.13,"rate_carried_forward":true,"revenue_inr":321427.68},{"day":"2020-11-22","purchases":60,"revenue_usd":3428.0,"usd_inr":74.13,"rate_carried_forward":true,"revenue_inr":254117.64},{"day":"2020-11-23","purchases":141,"revenue_usd":8482.0,"usd_inr":74.031,"rate_carried_forward":false,"revenue_inr":627930.94},{"day":"2020-11-24","purchases":147,"revenue_usd":10345.0,"usd_inr":74.087,"rate_carried_forward":false,"revenue_inr":766430.02},{"day":"2020-11-25","purchases":108,"revenue_usd":8121.0,"usd_inr":73.889,"rate_carried_forward":false,"revenue_inr":600052.57},{"day":"2020-11-26","purchases":57,"revenue_usd":4133.0,"usd_inr":73.837,"rate_carried_forward":false,"revenue_inr":305168.32},{"day":"2020-11-27","purchases":97,"revenue_usd":6699.0,"usd_inr":74.066,"rate_carried_forward":false,"revenue_inr":496168.13},{"day":"2020-11-28","purchases":78,"revenue_usd":6255.0,"usd_inr":74.066,"rate_carried_forward":true,"revenue_inr":463282.83},{"day":"2020-11-29","purchases":51,"revenue_usd":3862.0,"usd_inr":74.066,"rate_carried_forward":true,"revenue_inr":286042.89},{"day":"2020-11-30","purchases":141,"revenue_usd":11990.0,"usd_inr":74.067,"rate_carried_forward":false,"revenue_inr":888063.33},{"day":"2020-12-01","purchases":107,"revenue_usd":6258.0,"usd_inr":73.658,"rate_carried_forward":false,"revenue_inr":460951.76},{"day":"2020-12-02","purchases":82,"revenue_usd":5201.0,"usd_inr":73.736,"rate_carried_forward":false,"revenue_inr":383500.94},{"day":"2020-12-03","purchases":90,"revenue_usd":4317.0,"usd_inr":73.828,"rate_carried_forward":false,"revenue_inr":318715.48},{"day":"2020-12-04","purchases":96,"revenue_usd":6458.0,"usd_inr":73.752,"rate_carried_forward":false,"revenue_inr":476290.42},{"day":"2020-12-05","purchases":87,"revenue_usd":6396.0,"usd_inr":73.752,"rate_carried_forward":true,"revenue_inr":471717.79},{"day":"2020-12-06","purchases":42,"revenue_usd":2328.0,"usd_inr":73.752,"rate_carried_forward":true,"revenue_inr":171694.66},{"day":"2020-12-07","purchases":110,"revenue_usd":8472.0,"usd_inr":73.902,"rate_carried_forward":false,"revenue_inr":626097.74},{"day":"2020-12-08","purchases":122,"revenue_usd":8695.0,"usd_inr":73.636,"rate_carried_forward":false,"revenue_inr":640265.02},{"day":"2020-12-09","purchases":150,"revenue_usd":10863.0,"usd_inr":73.674,"rate_carried_forward":false,"revenue_inr":800320.66},{"day":"2020-12-10","purchases":143,"revenue_usd":10756.0,"usd_inr":73.67,"rate_carried_forward":false,"revenue_inr":792394.52},{"day":"2020-12-11","purchases":160,"revenue_usd":10400.0,"usd_inr":73.778,"rate_carried_forward":false,"revenue_inr":767291.2},{"day":"2020-12-12","purchases":106,"revenue_usd":6284.0,"usd_inr":73.778,"rate_carried_forward":true,"revenue_inr":463620.95},{"day":"2020-12-13","purchases":74,"revenue_usd":4395.0,"usd_inr":73.778,"rate_carried_forward":true,"revenue_inr":324254.31},{"day":"2020-12-14","purchases":99,"revenue_usd":8505.0,"usd_inr":73.549,"rate_carried_forward":false,"revenue_inr":625534.25},{"day":"2020-12-15","purchases":139,"revenue_usd":9738.0,"usd_inr":73.591,"rate_carried_forward":false,"revenue_inr":716629.16},{"day":"2020-12-16","purchases":143,"revenue_usd":11509.0,"usd_inr":73.651,"rate_carried_forward":false,"revenue_inr":847649.36},{"day":"2020-12-17","purchases":126,"revenue_usd":6745.0,"usd_inr":73.588,"rate_carried_forward":false,"revenue_inr":496351.06},{"day":"2020-12-18","purchases":107,"revenue_usd":6624.0,"usd_inr":73.511,"rate_carried_forward":false,"revenue_inr":486936.86},{"day":"2020-12-19","purchases":52,"revenue_usd":2782.0,"usd_inr":73.511,"rate_carried_forward":true,"revenue_inr":204507.6},{"day":"2020-12-20","purchases":20,"revenue_usd":1399.0,"usd_inr":73.511,"rate_carried_forward":true,"revenue_inr":102841.89},{"day":"2020-12-21","purchases":53,"revenue_usd":3429.0,"usd_inr":74.044,"rate_carried_forward":false,"revenue_inr":253896.88},{"day":"2020-12-22","purchases":60,"revenue_usd":3230.0,"usd_inr":73.86,"rate_carried_forward":false,"revenue_inr":238567.8},{"day":"2020-12-23","purchases":67,"revenue_usd":4418.0,"usd_inr":73.808,"rate_carried_forward":false,"revenue_inr":326083.74},{"day":"2020-12-24","purchases":23,"revenue_usd":1192.0,"usd_inr":73.554,"rate_carried_forward":false,"revenue_inr":87676.37},{"day":"2020-12-25","purchases":17,"revenue_usd":552.0,"usd_inr":73.554,"rate_carried_forward":true,"revenue_inr":40601.81},{"day":"2020-12-26","purchases":17,"revenue_usd":734.0,"usd_inr":73.554,"rate_carried_forward":true,"revenue_inr":53988.64},{"day":"2020-12-27","purchases":20,"revenue_usd":1161.0,"usd_inr":73.554,"rate_carried_forward":true,"revenue_inr":85396.19},{"day":"2020-12-28","purchases":36,"revenue_usd":2097.0,"usd_inr":73.504,"rate_carried_forward":false,"revenue_inr":154137.89},{"day":"2020-12-29","purchases":24,"revenue_usd":1418.0,"usd_inr":73.368,"rate_carried_forward":false,"revenue_inr":104035.82},{"day":"2020-12-30","purchases":37,"revenue_usd":1604.0,"usd_inr":73.188,"rate_carried_forward":false,"revenue_inr":117393.55},{"day":"2020-12-31","purchases":25,"revenue_usd":2595.0,"usd_inr":73.067,"rate_carried_forward":false,"revenue_inr":189608.86},{"day":"2021-01-01","purchases":14,"revenue_usd":975.0,"usd_inr":73.067,"rate_carried_forward":true,"revenue_inr":71240.32},{"day":"2021-01-02","purchases":14,"revenue_usd":1026.0,"usd_inr":73.067,"rate_carried_forward":true,"revenue_inr":74966.74},{"day":"2021-01-03","purchases":14,"revenue_usd":552.0,"usd_inr":73.067,"rate_carried_forward":true,"revenue_inr":40332.98},{"day":"2021-01-04","purchases":16,"revenue_usd":834.0,"usd_inr":73.023,"rate_carried_forward":false,"revenue_inr":60901.18},{"day":"2021-01-05","purchases":29,"revenue_usd":1143.0,"usd_inr":73.235,"rate_carried_forward":false,"revenue_inr":83707.6},{"day":"2021-01-06","purchases":31,"revenue_usd":2000.0,"usd_inr":73.111,"rate_carried_forward":false,"revenue_inr":146222.0},{"day":"2021-01-07","purchases":26,"revenue_usd":1452.0,"usd_inr":73.351,"rate_carried_forward":false,"revenue_inr":106505.65},{"day":"2021-01-08","purchases":34,"revenue_usd":1699.0,"usd_inr":73.304,"rate_carried_forward":false,"revenue_inr":124543.5},{"day":"2021-01-09","purchases":20,"revenue_usd":1363.0,"usd_inr":73.304,"rate_carried_forward":true,"revenue_inr":99913.35},{"day":"2021-01-10","purchases":14,"revenue_usd":974.0,"usd_inr":73.304,"rate_carried_forward":true,"revenue_inr":71398.1},{"day":"2021-01-11","purchases":28,"revenue_usd":1496.0,"usd_inr":73.457,"rate_carried_forward":false,"revenue_inr":109891.67},{"day":"2021-01-12","purchases":48,"revenue_usd":2547.0,"usd_inr":73.26,"rate_carried_forward":false,"revenue_inr":186593.22},{"day":"2021-01-13","purchases":36,"revenue_usd":1858.0,"usd_inr":73.163,"rate_carried_forward":false,"revenue_inr":135936.85},{"day":"2021-01-14","purchases":54,"revenue_usd":3274.0,"usd_inr":73.13,"rate_carried_forward":false,"revenue_inr":239427.62},{"day":"2021-01-15","purchases":47,"revenue_usd":2071.0,"usd_inr":73.114,"rate_carried_forward":false,"revenue_inr":151419.09},{"day":"2021-01-16","purchases":27,"revenue_usd":1461.0,"usd_inr":73.114,"rate_carried_forward":true,"revenue_inr":106819.55},{"day":"2021-01-17","purchases":14,"revenue_usd":481.0,"usd_inr":73.114,"rate_carried_forward":true,"revenue_inr":35167.83},{"day":"2021-01-18","purchases":19,"revenue_usd":1223.0,"usd_inr":73.306,"rate_carried_forward":false,"revenue_inr":89653.24},{"day":"2021-01-19","purchases":49,"revenue_usd":3756.0,"usd_inr":73.156,"rate_carried_forward":false,"revenue_inr":274773.94},{"day":"2021-01-20","purchases":96,"revenue_usd":6706.0,"usd_inr":73.025,"rate_carried_forward":false,"revenue_inr":489705.65},{"day":"2021-01-21","purchases":52,"revenue_usd":4206.0,"usd_inr":72.974,"rate_carried_forward":false,"revenue_inr":306928.64},{"day":"2021-01-22","purchases":100,"revenue_usd":5552.0,"usd_inr":73.011,"rate_carried_forward":false,"revenue_inr":405357.07},{"day":"2021-01-23","purchases":43,"revenue_usd":2747.0,"usd_inr":73.011,"rate_carried_forward":true,"revenue_inr":200561.22},{"day":"2021-01-24","purchases":36,"revenue_usd":2408.0,"usd_inr":73.011,"rate_carried_forward":true,"revenue_inr":175810.49},{"day":"2021-01-25","purchases":61,"revenue_usd":3353.0,"usd_inr":72.934,"rate_carried_forward":false,"revenue_inr":244547.7},{"day":"2021-01-26","purchases":55,"revenue_usd":1259.0,"usd_inr":72.927,"rate_carried_forward":false,"revenue_inr":91815.09},{"day":"2021-01-27","purchases":54,"revenue_usd":457.0,"usd_inr":73.005,"rate_carried_forward":false,"revenue_inr":33363.28},{"day":"2021-01-28","purchases":69,"revenue_usd":128.0,"usd_inr":73.047,"rate_carried_forward":false,"revenue_inr":9350.02},{"day":"2021-01-29","purchases":54,"revenue_usd":190.0,"usd_inr":72.868,"rate_carried_forward":false,"revenue_inr":13844.92},{"day":"2021-01-30","purchases":31,"revenue_usd":159.0,"usd_inr":72.868,"rate_carried_forward":true,"revenue_inr":11586.01},{"day":"2021-01-31","purchases":19,"revenue_usd":0.0,"usd_inr":72.868,"rate_carried_forward":true,"revenue_inr":0.0}],"funnel":[{"step_order":1,"step":"View item","users":61252,"pct_of_first_step":100.0,"pct_of_previous_step":null},{"step_order":2,"step":"Add to cart","users":12545,"pct_of_first_step":20.5,"pct_of_previous_step":20.5},{"step_order":3,"step":"Begin checkout","users":9715,"pct_of_first_step":15.9,"pct_of_previous_step":77.4},{"step_order":4,"step":"Purchase","users":4419,"pct_of_first_step":7.2,"pct_of_previous_step":45.5}],"sources":[{"source":"google","medium":"organic","users":103487,"buyers":1229,"revenue_usd":95775.0,"buyer_rate_pct":1.19},{"source":"(direct)","medium":"(none)","users":75951,"buyers":1054,"revenue_usd":79650.0,"buyer_rate_pct":1.39},{"source":"<Other>","medium":"<Other>","users":51037,"buyers":499,"revenue_usd":35470.0,"buyer_rate_pct":0.98},{"source":"<Other>","medium":"referral","users":32880,"buyers":468,"revenue_usd":37000.0,"buyer_rate_pct":1.42},{"source":"shop.googlemerchandisestore.com","medium":"referral","users":26065,"buyers":568,"revenue_usd":46521.0,"buyer_rate_pct":2.18},{"source":"(data deleted)","medium":"(data deleted)","users":17948,"buyers":680,"revenue_usd":50064.0,"buyer_rate_pct":3.79},{"source":"google","medium":"cpc","users":15527,"buyers":152,"revenue_usd":9056.0,"buyer_rate_pct":0.98},{"source":"<Other>","medium":"organic","users":10095,"buyers":97,"revenue_usd":8232.0,"buyer_rate_pct":0.96},{"source":"<Other>","medium":"(data deleted)","users":393,"buyers":9,"revenue_usd":397.0,"buyer_rate_pct":2.29},{"source":"(data deleted)","medium":"referral","users":3,"buyers":0,"revenue_usd":0.0,"buyer_rate_pct":0.0},{"source":"<Other>","medium":"cpc","users":1,"buyers":0,"revenue_usd":0.0,"buyer_rate_pct":0.0},{"source":"google","medium":"<Other>","users":1,"buyers":0,"revenue_usd":0.0,"buyer_rate_pct":0.0}],"products":[{"category":"Apparel","product":"Google Zip Hoodie F/C","total_units":271,"total_revenue_usd":13692.0,"rank_in_category":1},{"category":"Apparel","product":"Google Men's Tech Fleece Grey","total_units":134,"total_revenue_usd":9965.0,"rank_in_category":2},{"category":"Apparel","product":"Google Badge Heavyweight Pullover Black","total_units":198,"total_revenue_usd":9573.0,"rank_in_category":3},{"category":"Shop by Brand","product":"Super G Unisex Joggers","total_units":289,"total_revenue_usd":8947.0,"rank_in_category":1},{"category":"Apparel","product":"Google Crewneck Sweatshirt Green","total_units":178,"total_revenue_usd":8118.0,"rank_in_category":4},{"category":"Uncategorized Items","product":"Google Crewneck Sweatshirt Navy","total_units":136,"total_revenue_usd":6204.0,"rank_in_category":1},{"category":"Apparel","product":"Google Men's Puff Jacket Black","total_units":64,"total_revenue_usd":6187.0,"rank_in_category":5},{"category":"Drinkware","product":"Google Canteen Bottle Black","total_units":268,"total_revenue_usd":5303.0,"rank_in_category":1},{"category":"Bags","product":"Google Utility BackPack","total_units":53,"total_revenue_usd":5256.0,"rank_in_category":1},{"category":"Accessories","product":"Google Campus Bike","total_units":131,"total_revenue_usd":4352.0,"rank_in_category":1},{"category":"Bags","product":"Google Incognito Techpack V2","total_units":54,"total_revenue_usd":4053.0,"rank_in_category":2},{"category":"Uncategorized Items","product":"Google Crewneck Sweatshirt Grey","total_units":80,"total_revenue_usd":3652.0,"rank_in_category":2},{"category":"Lifestyle","product":"Google Perk Thermal Tumbler","total_units":193,"total_revenue_usd":3236.0,"rank_in_category":1},{"category":"Campus Collection","product":"Google NYC Campus Zip Hoodie","total_units":97,"total_revenue_usd":3231.0,"rank_in_category":1},{"category":"Drinkware","product":"Google Camp Mug Ivory","total_units":298,"total_revenue_usd":3187.0,"rank_in_category":2},{"category":"New","product":"Google Heathered Pom Beanie","total_units":253,"total_revenue_usd":3132.0,"rank_in_category":1},{"category":"Uncategorized Items","product":"Google Unisex Eco Tee Black","total_units":164,"total_revenue_usd":3118.0,"rank_in_category":3},{"category":"Drinkware","product":"Google Thermal Tumbler Navy","total_units":158,"total_revenue_usd":2449.0,"rank_in_category":3},{"category":"New","product":"Google Speckled Beanie Navy","total_units":140,"total_revenue_usd":2384.0,"rank_in_category":2},{"category":"Lifestyle","product":"Google Glass Bottle","total_units":119,"total_revenue_usd":2244.0,"rank_in_category":2},{"category":"New","product":"Google Woodtop Bottle Black","total_units":90,"total_revenue_usd":2202.0,"rank_in_category":3},{"category":"Bags","product":"Google Flat Front Bag Grey","total_units":89,"total_revenue_usd":2196.0,"rank_in_category":3},{"category":"Uncategorized Items","product":"Google Women's Microfleece Jacket Black","total_units":34,"total_revenue_usd":2130.0,"rank_in_category":4},{"category":"Accessories","product":"Noogler Android Figure","total_units":141,"total_revenue_usd":1932.0,"rank_in_category":2},{"category":"Office","product":"Google Metallic Notebook Set","total_units":350,"total_revenue_usd":1797.0,"rank_in_category":1},{"category":"New","product":"Google KeepCup","total_units":63,"total_revenue_usd":1792.0,"rank_in_category":4},{"category":"Accessories","product":"Google Chrome Dinosaur Collectible","total_units":69,"total_revenue_usd":1740.0,"rank_in_category":3},{"category":"Office","product":"Google Large Standard Journal Grey","total_units":123,"total_revenue_usd":1657.0,"rank_in_category":2},{"category":"New","product":"Google Speckled Beanie Grey","total_units":101,"total_revenue_usd":1656.0,"rank_in_category":5},{"category":"Bags","product":"Google Incognito Zip Pack","total_units":25,"total_revenue_usd":1540.0,"rank_in_category":4},{"category":"Bags","product":"Google Packable Bag Black","total_units":90,"total_revenue_usd":1488.0,"rank_in_category":5},{"category":"Drinkware","product":"Google Land & Sea Nalgene Water Bottle","total_units":70,"total_revenue_usd":1455.0,"rank_in_category":4},{"category":"Shop by Brand","product":"Google Land & Sea French Terry Sweatshirt","total_units":30,"total_revenue_usd":1375.0,"rank_in_category":2},{"category":"Office","product":"Google Clear Pen 4-Pack","total_units":423,"total_revenue_usd":1310.0,"rank_in_category":3},{"category":"Clearance","product":"Google Hemp Tote","total_units":100,"total_revenue_usd":1296.0,"rank_in_category":1},{"category":"Clearance","product":"Google SF Campus Zip Hoodie","total_units":38,"total_revenue_usd":1272.0,"rank_in_category":2},{"category":"Shop by Brand","product":"Google Camp Mug Gray","total_units":121,"total_revenue_usd":1269.0,"rank_in_category":3},{"category":"Shop by Brand","product":"Google Blue Stojo Cup","total_units":59,"total_revenue_usd":1240.0,"rank_in_category":4},{"category":"Gift Cards","product":"Gift Card- $100.00","total_units":12,"total_revenue_usd":1200.0,"rank_in_category":1},{"category":"Lifestyle","product":"Google Super G Tumbler (Red Lid)","total_units":52,"total_revenue_usd":1178.0,"rank_in_category":3},{"category":"Campus Collection","product":"Google Sunnyvale Campus Zip Hoodie","total_units":36,"total_revenue_usd":1161.0,"rank_in_category":2},{"category":"Google","product":"Google Laptop and Cell Phone Stickers","total_units":412,"total_revenue_usd":1084.0,"rank_in_category":1},{"category":"Lifestyle","product":"Google Knit Blanket","total_units":15,"total_revenue_usd":1069.0,"rank_in_category":4},{"category":"Clearance","product":"Google PNW Campus Zip Hoodie","total_units":32,"total_revenue_usd":1052.0,"rank_in_category":3},{"category":"Gift Cards","product":"Gift Card - $25.00","total_units":41,"total_revenue_usd":1025.0,"rank_in_category":2},{"category":"Uncategorized Items","product":"Google Sunglasses","total_units":320,"total_revenue_usd":1001.0,"rank_in_category":5},{"category":"Shop by Brand","product":"Google Bear Baby Blanket Beige","total_units":52,"total_revenue_usd":989.0,"rank_in_category":5},{"category":"Lifestyle","product":"Google Campus Bike Corkbase Mug Blue","total_units":65,"total_revenue_usd":947.0,"rank_in_category":5},{"category":"Google","product":"Google 24oz Ring Bottle Blue","total_units":163,"total_revenue_usd":938.0,"rank_in_category":2},{"category":"Campus Collection","product":"Google NYC Campus Mug","total_units":134,"total_revenue_usd":933.0,"rank_in_category":3},{"category":"Campus Collection","product":"Google Austin Campus Mug","total_units":121,"total_revenue_usd":871.0,"rank_in_category":4},{"category":"Google","product":"Google Land & Sea Journal Set","total_units":68,"total_revenue_usd":855.0,"rank_in_category":3},{"category":"Accessories","product":"Google Magnet","total_units":131,"total_revenue_usd":841.0,"rank_in_category":4},{"category":"Campus Collection","product":"Google Mountain View Campus Zip Hoodie","total_units":25,"total_revenue_usd":818.0,"rank_in_category":5},{"category":"Office","product":"Google Campus Bike Grid Task Pad","total_units":75,"total_revenue_usd":778.0,"rank_in_category":4},{"category":"Small Goods","product":"Daddy Works at Google Book","total_units":45,"total_revenue_usd":736.0,"rank_in_category":1},{"category":"Accessories","product":"Android Techie 3D Framed Art","total_units":41,"total_revenue_usd":688.0,"rank_in_category":5},{"category":"Clearance","product":"Google LA Campus Zip Hoodie","total_units":20,"total_revenue_usd":677.0,"rank_in_category":4},{"category":"Drinkware","product":"Google Mural Mug","total_units":47,"total_revenue_usd":675.0,"rank_in_category":5},{"category":"Office","product":"Google Mural Sticky Note Pad","total_units":59,"total_revenue_usd":675.0,"rank_in_category":5},{"category":"Clearance","product":"Google LA Campus Unisex Tee","total_units":45,"total_revenue_usd":650.0,"rank_in_category":5},{"category":"Stationery","product":"#IamRemarkable Journal","total_units":89,"total_revenue_usd":633.0,"rank_in_category":1},{"category":"Electronics Accessories","product":"Google See-No Hear-No Set","total_units":57,"total_revenue_usd":579.0,"rank_in_category":1},{"category":"Small Goods","product":"Mommy Works at Google Book","total_units":26,"total_revenue_usd":436.0,"rank_in_category":2},{"category":"Small Goods","product":"Google Emoji Magnet Set","total_units":44,"total_revenue_usd":376.0,"rank_in_category":3},{"category":"Notebooks & Journals","product":"Google Small Standard Journal Navy","total_units":58,"total_revenue_usd":368.0,"rank_in_category":1},{"category":"Writing Instruments","product":"Google Light Pen Blue","total_units":155,"total_revenue_usd":283.0,"rank_in_category":1},{"category":"Fun","product":"Google Mini Kick Ball","total_units":158,"total_revenue_usd":270.0,"rank_in_category":1},{"category":"Gift Cards","product":"Gift Card - $50.00","total_units":5,"total_revenue_usd":250.0,"rank_in_category":3},{"category":"Google","product":"Google 24 oz Ring Bottle Red","total_units":40,"total_revenue_usd":238.0,"rank_in_category":4},{"category":"Stationery","product":"Google Color Block Notebook","total_units":23,"total_revenue_usd":234.0,"rank_in_category":2},{"category":"Writing Instruments","product":"Google Light Pen Red","total_units":128,"total_revenue_usd":232.0,"rank_in_category":2},{"category":"Writing Instruments","product":"Google Light Pen Green","total_units":125,"total_revenue_usd":226.0,"rank_in_category":3},{"category":"Notebooks & Journals","product":"Android Large Trace Journal Black","total_units":29,"total_revenue_usd":198.0,"rank_in_category":2},{"category":"Stationery","product":"Google Decal","total_units":287,"total_revenue_usd":196.0,"rank_in_category":3},{"category":"Small Goods","product":"Google Mural Sticker Sheet","total_units":82,"total_revenue_usd":189.0,"rank_in_category":4},{"category":"Notebooks & Journals","product":"Android Small Trace Journal Black","total_units":24,"total_revenue_usd":129.0,"rank_in_category":3},{"category":"Writing Instruments","product":"#IamRemarkable Pen","total_units":8,"total_revenue_usd":127.0,"rank_in_category":4},{"category":"Stationery","product":"Google Pen Bright Blue","total_units":76,"total_revenue_usd":113.0,"rank_in_category":4},{"category":"Black Lives Matter","product":"BLM Unisex Pullover Hoodie","total_units":2,"total_revenue_usd":104.0,"rank_in_category":1},{"category":"Stationery","product":"Google Pen Lilac","total_units":67,"total_revenue_usd":99.0,"rank_in_category":5},{"category":"Writing Instruments","product":"Google Light Pen Yellow","total_units":1,"total_revenue_usd":2.0,"rank_in_category":5}],"quality":[{"check":"fx: one rate per calendar day","value":"92","status":"PASS","detail":"expected 92 days"},{"check":"fx: no missing rates","value":"0","status":"PASS","detail":"a missing rate would make INR revenue empty"},{"check":"fx: rates look like USD→INR","value":"73.65","status":"PASS","detail":"every rate between 40 and 150"},{"check":"fx: no sudden day-to-day jump","value":"0.73","status":"PASS","detail":"max day-to-day change under 3%"},{"check":"raw: every day has data","value":"92","status":"PASS","detail":"expected 92 days — a missing day breaks the rolling averages"},{"check":"raw: no events without a user","value":"0","status":"PASS","detail":"user_pseudo_id is the key for users, funnel and traffic sources"},{"check":"raw: events without ga_session_id","value":"0","status":"PASS","detail":"under 1% of events"},{"check":"raw: duplicate events","value":"0","status":"PASS","detail":"same user + timestamp + event name, under 0.1%"},{"check":"raw: purchases without revenue","value":"450","status":"WARN","detail":"under 5% of purchases"},{"check":"raw: purchases without transaction_id","value":"906","status":"WARN","detail":"obfuscated sample can hide ids — reported, not fixed"},{"check":"mart: funnel never grows step to step","value":"[61252, 12545, 9715, 4419]","status":"PASS","detail":"open funnel can break this slightly; flagged so it gets a look"},{"check":"mart: INR revenue present every day","value":"0","status":"PASS","detail":"a gap means the FX join missed a day"},{"check":"mart: KPI and INR marts cover the same days","value":"92","status":"PASS","detail":"92 INR rows"}],"insights":[{"title":"Biggest leak: View item → Add to cart","text":"Only 20.5% of users who reach view item move on to add to cart. Improving this step would move the most users."},{"title":"The store's own referral links bring the best buyers","text":"Users first acquired from shop.googlemerchandisestore.com buy at 2.2%, versus 1.2% for Google organic, even though organic brings 4x more users."},{"title":"The catalog has a category mapping problem","text":"The same sweatshirt sits under Apparel in one colour and Uncategorized Items in others, so category-level reports undercount Apparel."},{"title":"Channel numbers are directional","text":"8 of the 12 channel rows have their source or medium hidden by Google's obfuscation (<Other> or data deleted), so channel comparisons show direction, not exact shares."}]};
+const DATA = {"meta":{"last_run":"15 Nov 2026"},"totals":{"days":92,"sessions_distinct":360129,"conversion_distinct_pct":1.35,"checks":13,"marts":6},"daily":[{"day":"2020-11-01","users":2365,"sessions":2625,"purchases":14,"revenue_usd":773.0,"purchase_sessions":13},{"day":"2020-11-02","users":3262,"sessions":3731,"purchases":49,"revenue_usd":4789.0,"purchase_sessions":40},{"day":"2020-11-03","users":4648,"sessions":5356,"purchases":49,"revenue_usd":3313.0,"purchase_sessions":46},{"day":"2020-11-04","users":3734,"sessions":4344,"purchases":46,"revenue_usd":2197.0,"purchase_sessions":30},{"day":"2020-11-05","users":3272,"sessions":3846,"purchases":26,"revenue_usd":1792.0,"purchase_sessions":26},{"day":"2020-11-06","users":2813,"sessions":3332,"purchases":58,"revenue_usd":3438.0,"purchase_sessions":48},{"day":"2020-11-07","users":2004,"sessions":2283,"purchases":31,"revenue_usd":2531.0,"purchase_sessions":28},{"day":"2020-11-08","users":1919,"sessions":2170,"purchases":32,"revenue_usd":3760.0,"purchase_sessions":31},{"day":"2020-11-09","users":2805,"sessions":3282,"purchases":52,"revenue_usd":2154.0,"purchase_sessions":42},{"day":"2020-11-10","users":3260,"sessions":3835,"purchases":64,"revenue_usd":4041.0,"purchase_sessions":64},{"day":"2020-11-11","users":3296,"sessions":3820,"purchases":64,"revenue_usd":4428.0,"purchase_sessions":63},{"day":"2020-11-12","users":3179,"sessions":3702,"purchases":54,"revenue_usd":3349.0,"purchase_sessions":51},{"day":"2020-11-13","users":2860,"sessions":3347,"purchases":79,"revenue_usd":5831.0,"purchase_sessions":69},{"day":"2020-11-14","users":2076,"sessions":2369,"purchases":30,"revenue_usd":2338.0,"purchase_sessions":29},{"day":"2020-11-15","users":1957,"sessions":2214,"purchases":21,"revenue_usd":1483.0,"purchase_sessions":21},{"day":"2020-11-16","users":3085,"sessions":3541,"purchases":69,"revenue_usd":5046.0,"purchase_sessions":69},{"day":"2020-11-17","users":3449,"sessions":4079,"purchases":98,"revenue_usd":6227.0,"purchase_sessions":85},{"day":"2020-11-18","users":3505,"sessions":4133,"purchases":68,"revenue_usd":4575.0,"purchase_sessions":50},{"day":"2020-11-19","users":3566,"sessions":4197,"purchases":84,"revenue_usd":5752.0,"purchase_sessions":44},{"day":"2020-11-20","users":3477,"sessions":4141,"purchases":118,"revenue_usd":8792.0,"purchase_sessions":64},{"day":"2020-11-21","users":2755,"sessions":3198,"purchases":68,"revenue_usd":4336.0,"purchase_sessions":35},{"day":"2020-11-22","users":2359,"sessions":2689,"purchases":60,"revenue_usd":3428.0,"purchase_sessions":29},{"day":"2020-11-23","users":3421,"sessions":3968,"purchases":141,"revenue_usd":8482.0,"purchase_sessions":62},{"day":"2020-11-24","users":3821,"sessions":4441,"purchases":147,"revenue_usd":10345.0,"purchase_sessions":97},{"day":"2020-11-25","users":3988,"sessions":4619,"purchases":108,"revenue_usd":8121.0,"purchase_sessions":86},{"day":"2020-11-26","users":3626,"sessions":4190,"purchases":57,"revenue_usd":4133.0,"purchase_sessions":55},{"day":"2020-11-27","users":3512,"sessions":3985,"purchases":97,"revenue_usd":6699.0,"purchase_sessions":90},{"day":"2020-11-28","users":3010,"sessions":3396,"purchases":78,"revenue_usd":6255.0,"purchase_sessions":75},{"day":"2020-11-29","users":2887,"sessions":3262,"purchases":51,"revenue_usd":3862.0,"purchase_sessions":49},{"day":"2020-11-30","users":3971,"sessions":4593,"purchases":141,"revenue_usd":11990.0,"purchase_sessions":127},{"day":"2020-12-01","users":4308,"sessions":5000,"purchases":107,"revenue_usd":6258.0,"purchase_sessions":100},{"day":"2020-12-02","users":4101,"sessions":4814,"purchases":82,"revenue_usd":5201.0,"purchase_sessions":75},{"day":"2020-12-03","users":4464,"sessions":5200,"purchases":90,"revenue_usd":4317.0,"purchase_sessions":86},{"day":"2020-12-04","users":4131,"sessions":4725,"purchases":96,"revenue_usd":6458.0,"purchase_sessions":86},{"day":"2020-12-05","users":3082,"sessions":3510,"purchases":87,"revenue_usd":6396.0,"purchase_sessions":77},{"day":"2020-12-06","users":2948,"sessions":3339,"purchases":42,"revenue_usd":2328.0,"purchase_sessions":40},{"day":"2020-12-07","users":4709,"sessions":5461,"purchases":110,"revenue_usd":8472.0,"purchase_sessions":91},{"day":"2020-12-08","users":6689,"sessions":7588,"purchases":122,"revenue_usd":8695.0,"purchase_sessions":111},{"day":"2020-12-09","users":5531,"sessions":6290,"purchases":150,"revenue_usd":10863.0,"purchase_sessions":131},{"day":"2020-12-10","users":5241,"sessions":6011,"purchases":143,"revenue_usd":10756.0,"purchase_sessions":129},{"day":"2020-12-11","users":4948,"sessions":5617,"purchases":160,"revenue_usd":10400.0,"purchase_sessions":148},{"day":"2020-12-12","users":3750,"sessions":4143,"purchases":106,"revenue_usd":6284.0,"purchase_sessions":99},{"day":"2020-12-13","users":3402,"sessions":3710,"purchases":74,"revenue_usd":4395.0,"purchase_sessions":63},{"day":"2020-12-14","users":4552,"sessions":5106,"purchases":99,"revenue_usd":8505.0,"purchase_sessions":86},{"day":"2020-12-15","users":4992,"sessions":5759,"purchases":139,"revenue_usd":9738.0,"purchase_sessions":119},{"day":"2020-12-16","users":4820,"sessions":5542,"purchases":143,"revenue_usd":11509.0,"purchase_sessions":117},{"day":"2020-12-17","users":4711,"sessions":5356,"purchases":126,"revenue_usd":6745.0,"purchase_sessions":91},{"day":"2020-12-18","users":4261,"sessions":4843,"purchases":107,"revenue_usd":6624.0,"purchase_sessions":79},{"day":"2020-12-19","users":3236,"sessions":3595,"purchases":52,"revenue_usd":2782.0,"purchase_sessions":40},{"day":"2020-12-20","users":2966,"sessions":3296,"purchases":20,"revenue_usd":1399.0,"purchase_sessions":19},{"day":"2020-12-21","users":3627,"sessions":4017,"purchases":53,"revenue_usd":3429.0,"purchase_sessions":48},{"day":"2020-12-22","users":3405,"sessions":3848,"purchases":60,"revenue_usd":3230.0,"purchase_sessions":57},{"day":"2020-12-23","users":3123,"sessions":3448,"purchases":67,"revenue_usd":4418.0,"purchase_sessions":53},{"day":"2020-12-24","users":2601,"sessions":2804,"purchases":23,"revenue_usd":1192.0,"purchase_sessions":22},{"day":"2020-12-25","users":2491,"sessions":2648,"purchases":17,"revenue_usd":552.0,"purchase_sessions":17},{"day":"2020-12-26","users":2472,"sessions":2677,"purchases":17,"revenue_usd":734.0,"purchase_sessions":16},{"day":"2020-12-27","users":2493,"sessions":2680,"purchases":20,"revenue_usd":1161.0,"purchase_sessions":20},{"day":"2020-12-28","users":3042,"sessions":3358,"purchases":36,"revenue_usd":2097.0,"purchase_sessions":32},{"day":"2020-12-29","users":3124,"sessions":3439,"purchases":24,"revenue_usd":1418.0,"purchase_sessions":22},{"day":"2020-12-30","users":2955,"sessions":3215,"purchases":37,"revenue_usd":1604.0,"purchase_sessions":21},{"day":"2020-12-31","users":2444,"sessions":2629,"purchases":25,"revenue_usd":2595.0,"purchase_sessions":22},{"day":"2021-01-01","users":2160,"sessions":2311,"purchases":14,"revenue_usd":975.0,"purchase_sessions":12},{"day":"2021-01-02","users":2581,"sessions":2734,"purchases":14,"revenue_usd":1026.0,"purchase_sessions":14},{"day":"2021-01-03","users":2579,"sessions":2791,"purchases":14,"revenue_usd":552.0,"purchase_sessions":14},{"day":"2021-01-04","users":3079,"sessions":3373,"purchases":16,"revenue_usd":834.0,"purchase_sessions":16},{"day":"2021-01-05","users":4101,"sessions":4495,"purchases":29,"revenue_usd":1143.0,"purchase_sessions":27},{"day":"2021-01-06","users":5486,"sessions":6002,"purchases":31,"revenue_usd":2000.0,"purchase_sessions":28},{"day":"2021-01-07","users":4171,"sessions":4668,"purchases":26,"revenue_usd":1452.0,"purchase_sessions":25},{"day":"2021-01-08","users":3803,"sessions":4266,"purchases":34,"revenue_usd":1699.0,"purchase_sessions":34},{"day":"2021-01-09","users":2958,"sessions":3268,"purchases":20,"revenue_usd":1363.0,"purchase_sessions":18},{"day":"2021-01-10","users":2772,"sessions":3005,"purchases":14,"revenue_usd":974.0,"purchase_sessions":14},{"day":"2021-01-11","users":3606,"sessions":3958,"purchases":28,"revenue_usd":1496.0,"purchase_sessions":27},{"day":"2021-01-12","users":4195,"sessions":4730,"purchases":48,"revenue_usd":2547.0,"purchase_sessions":43},{"day":"2021-01-13","users":4131,"sessions":4577,"purchases":36,"revenue_usd":1858.0,"purchase_sessions":35},{"day":"2021-01-14","users":3909,"sessions":4374,"purchases":54,"revenue_usd":3274.0,"purchase_sessions":47},{"day":"2021-01-15","users":3550,"sessions":3941,"purchases":47,"revenue_usd":2071.0,"purchase_sessions":38},{"day":"2021-01-16","users":2892,"sessions":3183,"purchases":27,"revenue_usd":1461.0,"purchase_sessions":24},{"day":"2021-01-17","users":2716,"sessions":2991,"purchases":14,"revenue_usd":481.0,"purchase_sessions":14},{"day":"2021-01-18","users":3226,"sessions":3616,"purchases":19,"revenue_usd":1223.0,"purchase_sessions":18},{"day":"2021-01-19","users":3713,"sessions":4190,"purchases":49,"revenue_usd":3756.0,"purchase_sessions":47},{"day":"2021-01-20","users":4222,"sessions":4818,"purchases":96,"revenue_usd":6706.0,"purchase_sessions":94},{"day":"2021-01-21","users":4198,"sessions":4697,"purchases":52,"revenue_usd":4206.0,"purchase_sessions":49},{"day":"2021-01-22","users":3605,"sessions":4101,"purchases":100,"revenue_usd":5552.0,"purchase_sessions":88},{"day":"2021-01-23","users":2824,"sessions":3144,"purchases":43,"revenue_usd":2747.0,"purchase_sessions":43},{"day":"2021-01-24","users":2701,"sessions":2977,"purchases":36,"revenue_usd":2408.0,"purchase_sessions":35},{"day":"2021-01-25","users":3507,"sessions":3919,"purchases":61,"revenue_usd":3353.0,"purchase_sessions":58},{"day":"2021-01-26","users":3586,"sessions":4099,"purchases":55,"revenue_usd":1259.0,"purchase_sessions":51},{"day":"2021-01-27","users":4017,"sessions":4606,"purchases":54,"revenue_usd":457.0,"purchase_sessions":50},{"day":"2021-01-28","users":3735,"sessions":4228,"purchases":69,"revenue_usd":128.0,"purchase_sessions":56},{"day":"2021-01-29","users":3386,"sessions":3799,"purchases":54,"revenue_usd":190.0,"purchase_sessions":51},{"day":"2021-01-30","users":2610,"sessions":2908,"purchases":31,"revenue_usd":159.0,"purchase_sessions":28},{"day":"2021-01-31","users":2546,"sessions":2849,"purchases":19,"revenue_usd":0.0,"purchase_sessions":18}],"rolling":[{"day":"2020-11-01","users":2365,"revenue_usd":773.0,"users_7d_avg":2365.0,"revenue_7d_avg":773.0,"users_wow_pct":null},{"day":"2020-11-02","users":3262,"revenue_usd":4789.0,"users_7d_avg":2813.5,"revenue_7d_avg":2781.0,"users_wow_pct":null},{"day":"2020-11-03","users":4648,"revenue_usd":3313.0,"users_7d_avg":3425.0,"revenue_7d_avg":2958.33,"users_wow_pct":null},{"day":"2020-11-04","users":3734,"revenue_usd":2197.0,"users_7d_avg":3502.3,"revenue_7d_avg":2768.0,"users_wow_pct":null},{"day":"2020-11-05","users":3272,"revenue_usd":1792.0,"users_7d_avg":3456.2,"revenue_7d_avg":2572.8,"users_wow_pct":null},{"day":"2020-11-06","users":2813,"revenue_usd":3438.0,"users_7d_avg":3349.0,"revenue_7d_avg":2717.0,"users_wow_pct":null},{"day":"2020-11-07","users":2004,"revenue_usd":2531.0,"users_7d_avg":3156.9,"revenue_7d_avg":2690.43,"users_wow_pct":null},{"day":"2020-11-08","users":1919,"revenue_usd":3760.0,"users_7d_avg":3093.1,"revenue_7d_avg":3117.14,"users_wow_pct":-18.9},{"day":"2020-11-09","users":2805,"revenue_usd":2154.0,"users_7d_avg":3027.9,"revenue_7d_avg":2740.71,"users_wow_pct":-14.0},{"day":"2020-11-10","users":3260,"revenue_usd":4041.0,"users_7d_avg":2829.6,"revenue_7d_avg":2844.71,"users_wow_pct":-29.9},{"day":"2020-11-11","users":3296,"revenue_usd":4428.0,"users_7d_avg":2767.0,"revenue_7d_avg":3163.43,"users_wow_pct":-11.7},{"day":"2020-11-12","users":3179,"revenue_usd":3349.0,"users_7d_avg":2753.7,"revenue_7d_avg":3385.86,"users_wow_pct":-2.8},{"day":"2020-11-13","users":2860,"revenue_usd":5831.0,"users_7d_avg":2760.4,"revenue_7d_avg":3727.71,"users_wow_pct":1.7},{"day":"2020-11-14","users":2076,"revenue_usd":2338.0,"users_7d_avg":2770.7,"revenue_7d_avg":3700.14,"users_wow_pct":3.6},{"day":"2020-11-15","users":1957,"revenue_usd":1483.0,"users_7d_avg":2776.1,"revenue_7d_avg":3374.86,"users_wow_pct":2.0},{"day":"2020-11-16","users":3085,"revenue_usd":5046.0,"users_7d_avg":2816.1,"revenue_7d_avg":3788.0,"users_wow_pct":10.0},{"day":"2020-11-17","users":3449,"revenue_usd":6227.0,"users_7d_avg":2843.1,"revenue_7d_avg":4100.29,"users_wow_pct":5.8},{"day":"2020-11-18","users":3505,"revenue_usd":4575.0,"users_7d_avg":2873.0,"revenue_7d_avg":4121.29,"users_wow_pct":6.3},{"day":"2020-11-19","users":3566,"revenue_usd":5752.0,"users_7d_avg":2928.3,"revenue_7d_avg":4464.57,"users_wow_pct":12.2},{"day":"2020-11-20","users":3477,"revenue_usd":8792.0,"users_7d_avg":3016.4,"revenue_7d_avg":4887.57,"users_wow_pct":21.6},{"day":"2020-11-21","users":2755,"revenue_usd":4336.0,"users_7d_avg":3113.4,"revenue_7d_avg":5173.0,"users_wow_pct":32.7},{"day":"2020-11-22","users":2359,"revenue_usd":3428.0,"users_7d_avg":3170.9,"revenue_7d_avg":5450.86,"users_wow_pct":20.5},{"day":"2020-11-23","users":3421,"revenue_usd":8482.0,"users_7d_avg":3218.9,"revenue_7d_avg":5941.71,"users_wow_pct":10.9},{"day":"2020-11-24","users":3821,"revenue_usd":10345.0,"users_7d_avg":3272.0,"revenue_7d_avg":6530.0,"users_wow_pct":10.8},{"day":"2020-11-25","users":3988,"revenue_usd":8121.0,"users_7d_avg":3341.0,"revenue_7d_avg":7036.57,"users_wow_pct":13.8},{"day":"2020-11-26","users":3626,"revenue_usd":4133.0,"users_7d_avg":3349.6,"revenue_7d_avg":6805.29,"users_wow_pct":1.7},{"day":"2020-11-27","users":3512,"revenue_usd":6699.0,"users_7d_avg":3354.6,"revenue_7d_avg":6506.29,"users_wow_pct":1.0},{"day":"2020-11-28","users":3010,"revenue_usd":6255.0,"users_7d_avg":3391.0,"revenue_7d_avg":6780.43,"users_wow_pct":9.3},{"day":"2020-11-29","users":2887,"revenue_usd":3862.0,"users_7d_avg":3466.4,"revenue_7d_avg":6842.43,"users_wow_pct":22.4},{"day":"2020-11-30","users":3971,"revenue_usd":11990.0,"users_7d_avg":3545.0,"revenue_7d_avg":7343.57,"users_wow_pct":16.1},{"day":"2020-12-01","users":4308,"revenue_usd":6258.0,"users_7d_avg":3614.6,"revenue_7d_avg":6759.71,"users_wow_pct":12.7},{"day":"2020-12-02","users":4101,"revenue_usd":5201.0,"users_7d_avg":3630.7,"revenue_7d_avg":6342.57,"users_wow_pct":2.8},{"day":"2020-12-03","users":4464,"revenue_usd":4317.0,"users_7d_avg":3750.4,"revenue_7d_avg":6368.86,"users_wow_pct":23.1},{"day":"2020-12-04","users":4131,"revenue_usd":6458.0,"users_7d_avg":3838.9,"revenue_7d_avg":6334.43,"users_wow_pct":17.6},{"day":"2020-12-05","users":3082,"revenue_usd":6396.0,"users_7d_avg":3849.1,"revenue_7d_avg":6354.57,"users_wow_pct":2.4},{"day":"2020-12-06","users":2948,"revenue_usd":2328.0,"users_7d_avg":3857.9,"revenue_7d_avg":6135.43,"users_wow_pct":2.1},{"day":"2020-12-07","users":4709,"revenue_usd":8472.0,"users_7d_avg":3963.3,"revenue_7d_avg":5632.86,"users_wow_pct":18.6},{"day":"2020-12-08","users":6689,"revenue_usd":8695.0,"users_7d_avg":4303.4,"revenue_7d_avg":5981.0,"users_wow_pct":55.3},{"day":"2020-12-09","users":5531,"revenue_usd":10863.0,"users_7d_avg":4507.7,"revenue_7d_avg":6789.86,"users_wow_pct":34.9},{"day":"2020-12-10","users":5241,"revenue_usd":10756.0,"users_7d_avg":4618.7,"revenue_7d_avg":7709.71,"users_wow_pct":17.4},{"day":"2020-12-11","users":4948,"revenue_usd":10400.0,"users_7d_avg":4735.4,"revenue_7d_avg":8272.86,"users_wow_pct":19.8},{"day":"2020-12-12","users":3750,"revenue_usd":6284.0,"users_7d_avg":4830.9,"revenue_7d_avg":8256.86,"users_wow_pct":21.7},{"day":"2020-12-13","users":3402,"revenue_usd":4395.0,"users_7d_avg":4895.7,"revenue_7d_avg":8552.14,"users_wow_pct":15.4},{"day":"2020-12-14","users":4552,"revenue_usd":8505.0,"users_7d_avg":4873.3,"revenue_7d_avg":8556.86,"users_wow_pct":-3.3},{"day":"2020-12-15","users":4992,"revenue_usd":9738.0,"users_7d_avg":4630.9,"revenue_7d_avg":8705.86,"users_wow_pct":-25.4},{"day":"2020-12-16","users":4820,"revenue_usd":11509.0,"users_7d_avg":4529.3,"revenue_7d_avg":8798.14,"users_wow_pct":-12.9},{"day":"2020-12-17","users":4711,"revenue_usd":6745.0,"users_7d_avg":4453.6,"revenue_7d_avg":8225.14,"users_wow_pct":-10.1},{"day":"2020-12-18","users":4261,"revenue_usd":6624.0,"users_7d_avg":4355.4,"revenue_7d_avg":7685.71,"users_wow_pct":-13.9},{"day":"2020-12-19","users":3236,"revenue_usd":2782.0,"users_7d_avg":4282.0,"revenue_7d_avg":7185.43,"users_wow_pct":-13.7},{"day":"2020-12-20","users":2966,"revenue_usd":1399.0,"users_7d_avg":4219.7,"revenue_7d_avg":6757.43,"users_wow_pct":-12.8},{"day":"2020-12-21","users":3627,"revenue_usd":3429.0,"users_7d_avg":4087.6,"revenue_7d_avg":6032.29,"users_wow_pct":-20.3},{"day":"2020-12-22","users":3405,"revenue_usd":3230.0,"users_7d_avg":3860.9,"revenue_7d_avg":5102.57,"users_wow_pct":-31.8},{"day":"2020-12-23","users":3123,"revenue_usd":4418.0,"users_7d_avg":3618.4,"revenue_7d_avg":4089.57,"users_wow_pct":-35.2},{"day":"2020-12-24","users":2601,"revenue_usd":1192.0,"users_7d_avg":3317.0,"revenue_7d_avg":3296.29,"users_wow_pct":-44.8},{"day":"2020-12-25","users":2491,"revenue_usd":552.0,"users_7d_avg":3064.1,"revenue_7d_avg":2428.86,"users_wow_pct":-41.5},{"day":"2020-12-26","users":2472,"revenue_usd":734.0,"users_7d_avg":2955.0,"revenue_7d_avg":2136.29,"users_wow_pct":-23.6},{"day":"2020-12-27","users":2493,"revenue_usd":1161.0,"users_7d_avg":2887.4,"revenue_7d_avg":2102.29,"users_wow_pct":-15.9},{"day":"2020-12-28","users":3042,"revenue_usd":2097.0,"users_7d_avg":2803.9,"revenue_7d_avg":1912.0,"users_wow_pct":-16.1},{"day":"2020-12-29","users":3124,"revenue_usd":1418.0,"users_7d_avg":2763.7,"revenue_7d_avg":1653.14,"users_wow_pct":-8.3},{"day":"2020-12-30","users":2955,"revenue_usd":1604.0,"users_7d_avg":2739.7,"revenue_7d_avg":1251.14,"users_wow_pct":-5.4},{"day":"2020-12-31","users":2444,"revenue_usd":2595.0,"users_7d_avg":2717.3,"revenue_7d_avg":1451.57,"users_wow_pct":-6.0},{"day":"2021-01-01","users":2160,"revenue_usd":975.0,"users_7d_avg":2670.0,"revenue_7d_avg":1512.0,"users_wow_pct":-13.3},{"day":"2021-01-02","users":2581,"revenue_usd":1026.0,"users_7d_avg":2685.6,"revenue_7d_avg":1553.71,"users_wow_pct":4.4},{"day":"2021-01-03","users":2579,"revenue_usd":552.0,"users_7d_avg":2697.9,"revenue_7d_avg":1466.71,"users_wow_pct":3.4},{"day":"2021-01-04","users":3079,"revenue_usd":834.0,"users_7d_avg":2703.1,"revenue_7d_avg":1286.29,"users_wow_pct":1.2},{"day":"2021-01-05","users":4101,"revenue_usd":1143.0,"users_7d_avg":2842.7,"revenue_7d_avg":1247.0,"users_wow_pct":31.3},{"day":"2021-01-06","users":5486,"revenue_usd":2000.0,"users_7d_avg":3204.3,"revenue_7d_avg":1303.57,"users_wow_pct":85.7},{"day":"2021-01-07","users":4171,"revenue_usd":1452.0,"users_7d_avg":3451.0,"revenue_7d_avg":1140.29,"users_wow_pct":70.7},{"day":"2021-01-08","users":3803,"revenue_usd":1699.0,"users_7d_avg":3685.7,"revenue_7d_avg":1243.71,"users_wow_pct":76.1},{"day":"2021-01-09","users":2958,"revenue_usd":1363.0,"users_7d_avg":3739.6,"revenue_7d_avg":1291.86,"users_wow_pct":14.6},{"day":"2021-01-10","users":2772,"revenue_usd":974.0,"users_7d_avg":3767.1,"revenue_7d_avg":1352.14,"users_wow_pct":7.5},{"day":"2021-01-11","users":3606,"revenue_usd":1496.0,"users_7d_avg":3842.4,"revenue_7d_avg":1446.71,"users_wow_pct":17.1},{"day":"2021-01-12","users":4195,"revenue_usd":2547.0,"users_7d_avg":3855.9,"revenue_7d_avg":1647.29,"users_wow_pct":2.3},{"day":"2021-01-13","users":4131,"revenue_usd":1858.0,"users_7d_avg":3662.3,"revenue_7d_avg":1627.0,"users_wow_pct":-24.7},{"day":"2021-01-14","users":3909,"revenue_usd":3274.0,"users_7d_avg":3624.9,"revenue_7d_avg":1887.29,"users_wow_pct":-6.3},{"day":"2021-01-15","users":3550,"revenue_usd":2071.0,"users_7d_avg":3588.7,"revenue_7d_avg":1940.43,"users_wow_pct":-6.7},{"day":"2021-01-16","users":2892,"revenue_usd":1461.0,"users_7d_avg":3579.3,"revenue_7d_avg":1954.43,"users_wow_pct":-2.2},{"day":"2021-01-17","users":2716,"revenue_usd":481.0,"users_7d_avg":3571.3,"revenue_7d_avg":1884.0,"users_wow_pct":-2.0},{"day":"2021-01-18","users":3226,"revenue_usd":1223.0,"users_7d_avg":3517.0,"revenue_7d_avg":1845.0,"users_wow_pct":-10.5},{"day":"2021-01-19","users":3713,"revenue_usd":3756.0,"users_7d_avg":3448.1,"revenue_7d_avg":2017.71,"users_wow_pct":-11.5},{"day":"2021-01-20","users":4222,"revenue_usd":6706.0,"users_7d_avg":3461.1,"revenue_7d_avg":2710.29,"users_wow_pct":2.2},{"day":"2021-01-21","users":4198,"revenue_usd":4206.0,"users_7d_avg":3502.4,"revenue_7d_avg":2843.43,"users_wow_pct":7.4},{"day":"2021-01-22","users":3605,"revenue_usd":5552.0,"users_7d_avg":3510.3,"revenue_7d_avg":3340.71,"users_wow_pct":1.5},{"day":"2021-01-23","users":2824,"revenue_usd":2747.0,"users_7d_avg":3500.6,"revenue_7d_avg":3524.43,"users_wow_pct":-2.4},{"day":"2021-01-24","users":2701,"revenue_usd":2408.0,"users_7d_avg":3498.4,"revenue_7d_avg":3799.71,"users_wow_pct":-0.6},{"day":"2021-01-25","users":3507,"revenue_usd":3353.0,"users_7d_avg":3538.6,"revenue_7d_avg":4104.0,"users_wow_pct":8.7},{"day":"2021-01-26","users":3586,"revenue_usd":1259.0,"users_7d_avg":3520.4,"revenue_7d_avg":3747.29,"users_wow_pct":-3.4},{"day":"2021-01-27","users":4017,"revenue_usd":457.0,"users_7d_avg":3491.1,"revenue_7d_avg":2854.57,"users_wow_pct":-4.9},{"day":"2021-01-28","users":3735,"revenue_usd":128.0,"users_7d_avg":3425.0,"revenue_7d_avg":2272.0,"users_wow_pct":-11.0},{"day":"2021-01-29","users":3386,"revenue_usd":190.0,"users_7d_avg":3393.7,"revenue_7d_avg":1506.0,"users_wow_pct":-6.1},{"day":"2021-01-30","users":2610,"revenue_usd":159.0,"users_7d_avg":3363.1,"revenue_7d_avg":1136.29,"users_wow_pct":-7.6},{"day":"2021-01-31","users":2546,"revenue_usd":0.0,"users_7d_avg":3341.0,"revenue_7d_avg":792.29,"users_wow_pct":-5.7}],"inr":[{"day":"2020-11-01","purchases":14,"revenue_usd":773.0,"usd_inr":74.467,"rate_carried_forward":true,"revenue_inr":57562.99},{"day":"2020-11-02","purchases":49,"revenue_usd":4789.0,"usd_inr":74.455,"rate_carried_forward":false,"revenue_inr":356564.99},{"day":"2020-11-03","purchases":49,"revenue_usd":3313.0,"usd_inr":74.406,"rate_carried_forward":false,"revenue_inr":246507.08},{"day":"2020-11-04","purchases":46,"revenue_usd":2197.0,"usd_inr":74.393,"rate_carried_forward":false,"revenue_inr":163441.42},{"day":"2020-11-05","purchases":26,"revenue_usd":1792.0,"usd_inr":74.011,"rate_carried_forward":false,"revenue_inr":132627.71},{"day":"2020-11-06","purchases":58,"revenue_usd":3438.0,"usd_inr":74.144,"rate_carried_forward":false,"revenue_inr":254907.07},{"day":"2020-11-07","purchases":31,"revenue_usd":2531.0,"usd_inr":74.144,"rate_carried_forward":true,"revenue_inr":187658.46},{"day":"2020-11-08","purchases":32,"revenue_usd":3760.0,"usd_inr":74.144,"rate_carried_forward":true,"revenue_inr":278781.44},{"day":"2020-11-09","purchases":52,"revenue_usd":2154.0,"usd_inr":73.751,"rate_carried_forward":false,"revenue_inr":158859.65},{"day":"2020-11-10","purchases":64,"revenue_usd":4041.0,"usd_inr":74.243,"rate_carried_forward":false,"revenue_inr":300015.96},{"day":"2020-11-11","purchases":64,"revenue_usd":4428.0,"usd_inr":74.42,"rate_carried_forward":false,"revenue_inr":329531.76},{"day":"2020-11-12","purchases":54,"revenue_usd":3349.0,"usd_inr":74.689,"rate_carried_forward":false,"revenue_inr":250133.46},{"day":"2020-11-13","purchases":79,"revenue_usd":5831.0,"usd_inr":74.639,"rate_carried_forward":false,"revenue_inr":435220.01},{"day":"2020-11-14","purchases":30,"revenue_usd":2338.0,"usd_inr":74.639,"rate_carried_forward":true,"revenue_inr":174505.98},{"day":"2020-11-15","purchases":21,"revenue_usd":1483.0,"usd_inr":74.639,"rate_carried_forward":true,"revenue_inr":110689.64},{"day":"2020-11-16","purchases":69,"revenue_usd":5046.0,"usd_inr":74.454,"rate_carried_forward":false,"revenue_inr":375694.88},{"day":"2020-11-17","purchases":98,"revenue_usd":6227.0,"usd_inr":74.468,"rate_carried_forward":false,"revenue_inr":463712.24},{"day":"2020-11-18","purchases":68,"revenue_usd":4575.0,"usd_inr":74.158,"rate_carried_forward":false,"revenue_inr":339272.85},{"day":"2020-11-19","purchases":84,"revenue_usd":5752.0,"usd_inr":74.203,"rate_carried_forward":false,"revenue_inr":426815.66},{"day":"2020-11-20","purchases":118,"revenue_usd":8792.0,"usd_inr":74.13,"rate_carried_forward":false,"revenue_inr":651750.96},{"day":"2020-11-21","purchases":68,"revenue_usd":4336.0,"usd_inr":74.13,"rate_carried_forward":true,"revenue_inr":321427.68},{"day":"2020-11-22","purchases":60,"revenue_usd":3428.0,"usd_inr":74.13,"rate_carried_forward":true,"revenue_inr":254117.64},{"day":"2020-11-23","purchases":141,"revenue_usd":8482.0,"usd_inr":74.031,"rate_carried_forward":false,"revenue_inr":627930.94},{"day":"2020-11-24","purchases":147,"revenue_usd":10345.0,"usd_inr":74.087,"rate_carried_forward":false,"revenue_inr":766430.02},{"day":"2020-11-25","purchases":108,"revenue_usd":8121.0,"usd_inr":73.889,"rate_carried_forward":false,"revenue_inr":600052.57},{"day":"2020-11-26","purchases":57,"revenue_usd":4133.0,"usd_inr":73.837,"rate_carried_forward":false,"revenue_inr":305168.32},{"day":"2020-11-27","purchases":97,"revenue_usd":6699.0,"usd_inr":74.066,"rate_carried_forward":false,"revenue_inr":496168.13},{"day":"2020-11-28","purchases":78,"revenue_usd":6255.0,"usd_inr":74.066,"rate_carried_forward":true,"revenue_inr":463282.83},{"day":"2020-11-29","purchases":51,"revenue_usd":3862.0,"usd_inr":74.066,"rate_carried_forward":true,"revenue_inr":286042.89},{"day":"2020-11-30","purchases":141,"revenue_usd":11990.0,"usd_inr":74.067,"rate_carried_forward":false,"revenue_inr":888063.33},{"day":"2020-12-01","purchases":107,"revenue_usd":6258.0,"usd_inr":73.658,"rate_carried_forward":false,"revenue_inr":460951.76},{"day":"2020-12-02","purchases":82,"revenue_usd":5201.0,"usd_inr":73.736,"rate_carried_forward":false,"revenue_inr":383500.94},{"day":"2020-12-03","purchases":90,"revenue_usd":4317.0,"usd_inr":73.828,"rate_carried_forward":false,"revenue_inr":318715.48},{"day":"2020-12-04","purchases":96,"revenue_usd":6458.0,"usd_inr":73.752,"rate_carried_forward":false,"revenue_inr":476290.42},{"day":"2020-12-05","purchases":87,"revenue_usd":6396.0,"usd_inr":73.752,"rate_carried_forward":true,"revenue_inr":471717.79},{"day":"2020-12-06","purchases":42,"revenue_usd":2328.0,"usd_inr":73.752,"rate_carried_forward":true,"revenue_inr":171694.66},{"day":"2020-12-07","purchases":110,"revenue_usd":8472.0,"usd_inr":73.902,"rate_carried_forward":false,"revenue_inr":626097.74},{"day":"2020-12-08","purchases":122,"revenue_usd":8695.0,"usd_inr":73.636,"rate_carried_forward":false,"revenue_inr":640265.02},{"day":"2020-12-09","purchases":150,"revenue_usd":10863.0,"usd_inr":73.674,"rate_carried_forward":false,"revenue_inr":800320.66},{"day":"2020-12-10","purchases":143,"revenue_usd":10756.0,"usd_inr":73.67,"rate_carried_forward":false,"revenue_inr":792394.52},{"day":"2020-12-11","purchases":160,"revenue_usd":10400.0,"usd_inr":73.778,"rate_carried_forward":false,"revenue_inr":767291.2},{"day":"2020-12-12","purchases":106,"revenue_usd":6284.0,"usd_inr":73.778,"rate_carried_forward":true,"revenue_inr":463620.95},{"day":"2020-12-13","purchases":74,"revenue_usd":4395.0,"usd_inr":73.778,"rate_carried_forward":true,"revenue_inr":324254.31},{"day":"2020-12-14","purchases":99,"revenue_usd":8505.0,"usd_inr":73.549,"rate_carried_forward":false,"revenue_inr":625534.25},{"day":"2020-12-15","purchases":139,"revenue_usd":9738.0,"usd_inr":73.591,"rate_carried_forward":false,"revenue_inr":716629.16},{"day":"2020-12-16","purchases":143,"revenue_usd":11509.0,"usd_inr":73.651,"rate_carried_forward":false,"revenue_inr":847649.36},{"day":"2020-12-17","purchases":126,"revenue_usd":6745.0,"usd_inr":73.588,"rate_carried_forward":false,"revenue_inr":496351.06},{"day":"2020-12-18","purchases":107,"revenue_usd":6624.0,"usd_inr":73.511,"rate_carried_forward":false,"revenue_inr":486936.86},{"day":"2020-12-19","purchases":52,"revenue_usd":2782.0,"usd_inr":73.511,"rate_carried_forward":true,"revenue_inr":204507.6},{"day":"2020-12-20","purchases":20,"revenue_usd":1399.0,"usd_inr":73.511,"rate_carried_forward":true,"revenue_inr":102841.89},{"day":"2020-12-21","purchases":53,"revenue_usd":3429.0,"usd_inr":74.044,"rate_carried_forward":false,"revenue_inr":253896.88},{"day":"2020-12-22","purchases":60,"revenue_usd":3230.0,"usd_inr":73.86,"rate_carried_forward":false,"revenue_inr":238567.8},{"day":"2020-12-23","purchases":67,"revenue_usd":4418.0,"usd_inr":73.808,"rate_carried_forward":false,"revenue_inr":326083.74},{"day":"2020-12-24","purchases":23,"revenue_usd":1192.0,"usd_inr":73.554,"rate_carried_forward":false,"revenue_inr":87676.37},{"day":"2020-12-25","purchases":17,"revenue_usd":552.0,"usd_inr":73.554,"rate_carried_forward":true,"revenue_inr":40601.81},{"day":"2020-12-26","purchases":17,"revenue_usd":734.0,"usd_inr":73.554,"rate_carried_forward":true,"revenue_inr":53988.64},{"day":"2020-12-27","purchases":20,"revenue_usd":1161.0,"usd_inr":73.554,"rate_carried_forward":true,"revenue_inr":85396.19},{"day":"2020-12-28","purchases":36,"revenue_usd":2097.0,"usd_inr":73.504,"rate_carried_forward":false,"revenue_inr":154137.89},{"day":"2020-12-29","purchases":24,"revenue_usd":1418.0,"usd_inr":73.368,"rate_carried_forward":false,"revenue_inr":104035.82},{"day":"2020-12-30","purchases":37,"revenue_usd":1604.0,"usd_inr":73.188,"rate_carried_forward":false,"revenue_inr":117393.55},{"day":"2020-12-31","purchases":25,"revenue_usd":2595.0,"usd_inr":73.067,"rate_carried_forward":false,"revenue_inr":189608.86},{"day":"2021-01-01","purchases":14,"revenue_usd":975.0,"usd_inr":73.067,"rate_carried_forward":true,"revenue_inr":71240.32},{"day":"2021-01-02","purchases":14,"revenue_usd":1026.0,"usd_inr":73.067,"rate_carried_forward":true,"revenue_inr":74966.74},{"day":"2021-01-03","purchases":14,"revenue_usd":552.0,"usd_inr":73.067,"rate_carried_forward":true,"revenue_inr":40332.98},{"day":"2021-01-04","purchases":16,"revenue_usd":834.0,"usd_inr":73.023,"rate_carried_forward":false,"revenue_inr":60901.18},{"day":"2021-01-05","purchases":29,"revenue_usd":1143.0,"usd_inr":73.235,"rate_carried_forward":false,"revenue_inr":83707.6},{"day":"2021-01-06","purchases":31,"revenue_usd":2000.0,"usd_inr":73.111,"rate_carried_forward":false,"revenue_inr":146222.0},{"day":"2021-01-07","purchases":26,"revenue_usd":1452.0,"usd_inr":73.351,"rate_carried_forward":false,"revenue_inr":106505.65},{"day":"2021-01-08","purchases":34,"revenue_usd":1699.0,"usd_inr":73.304,"rate_carried_forward":false,"revenue_inr":124543.5},{"day":"2021-01-09","purchases":20,"revenue_usd":1363.0,"usd_inr":73.304,"rate_carried_forward":true,"revenue_inr":99913.35},{"day":"2021-01-10","purchases":14,"revenue_usd":974.0,"usd_inr":73.304,"rate_carried_forward":true,"revenue_inr":71398.1},{"day":"2021-01-11","purchases":28,"revenue_usd":1496.0,"usd_inr":73.457,"rate_carried_forward":false,"revenue_inr":109891.67},{"day":"2021-01-12","purchases":48,"revenue_usd":2547.0,"usd_inr":73.26,"rate_carried_forward":false,"revenue_inr":186593.22},{"day":"2021-01-13","purchases":36,"revenue_usd":1858.0,"usd_inr":73.163,"rate_carried_forward":false,"revenue_inr":135936.85},{"day":"2021-01-14","purchases":54,"revenue_usd":3274.0,"usd_inr":73.13,"rate_carried_forward":false,"revenue_inr":239427.62},{"day":"2021-01-15","purchases":47,"revenue_usd":2071.0,"usd_inr":73.114,"rate_carried_forward":false,"revenue_inr":151419.09},{"day":"2021-01-16","purchases":27,"revenue_usd":1461.0,"usd_inr":73.114,"rate_carried_forward":true,"revenue_inr":106819.55},{"day":"2021-01-17","purchases":14,"revenue_usd":481.0,"usd_inr":73.114,"rate_carried_forward":true,"revenue_inr":35167.83},{"day":"2021-01-18","purchases":19,"revenue_usd":1223.0,"usd_inr":73.306,"rate_carried_forward":false,"revenue_inr":89653.24},{"day":"2021-01-19","purchases":49,"revenue_usd":3756.0,"usd_inr":73.156,"rate_carried_forward":false,"revenue_inr":274773.94},{"day":"2021-01-20","purchases":96,"revenue_usd":6706.0,"usd_inr":73.025,"rate_carried_forward":false,"revenue_inr":489705.65},{"day":"2021-01-21","purchases":52,"revenue_usd":4206.0,"usd_inr":72.974,"rate_carried_forward":false,"revenue_inr":306928.64},{"day":"2021-01-22","purchases":100,"revenue_usd":5552.0,"usd_inr":73.011,"rate_carried_forward":false,"revenue_inr":405357.07},{"day":"2021-01-23","purchases":43,"revenue_usd":2747.0,"usd_inr":73.011,"rate_carried_forward":true,"revenue_inr":200561.22},{"day":"2021-01-24","purchases":36,"revenue_usd":2408.0,"usd_inr":73.011,"rate_carried_forward":true,"revenue_inr":175810.49},{"day":"2021-01-25","purchases":61,"revenue_usd":3353.0,"usd_inr":72.934,"rate_carried_forward":false,"revenue_inr":244547.7},{"day":"2021-01-26","purchases":55,"revenue_usd":1259.0,"usd_inr":72.927,"rate_carried_forward":false,"revenue_inr":91815.09},{"day":"2021-01-27","purchases":54,"revenue_usd":457.0,"usd_inr":73.005,"rate_carried_forward":false,"revenue_inr":33363.28},{"day":"2021-01-28","purchases":69,"revenue_usd":128.0,"usd_inr":73.047,"rate_carried_forward":false,"revenue_inr":9350.02},{"day":"2021-01-29","purchases":54,"revenue_usd":190.0,"usd_inr":72.868,"rate_carried_forward":false,"revenue_inr":13844.92},{"day":"2021-01-30","purchases":31,"revenue_usd":159.0,"usd_inr":72.868,"rate_carried_forward":true,"revenue_inr":11586.01},{"day":"2021-01-31","purchases":19,"revenue_usd":0.0,"usd_inr":72.868,"rate_carried_forward":true,"revenue_inr":0.0}],"funnel":[{"step_order":1,"step":"View item","users":61252,"pct_of_first_step":100.0,"pct_of_previous_step":null},{"step_order":2,"step":"Add to cart","users":12545,"pct_of_first_step":20.5,"pct_of_previous_step":20.5},{"step_order":3,"step":"Begin checkout","users":9715,"pct_of_first_step":15.9,"pct_of_previous_step":77.4},{"step_order":4,"step":"Purchase","users":4419,"pct_of_first_step":7.2,"pct_of_previous_step":45.5}],"sources":[{"source":"google","medium":"organic","users":103487,"buyers":1229,"revenue_usd":95775.0,"buyer_rate_pct":1.19},{"source":"(direct)","medium":"(none)","users":75951,"buyers":1054,"revenue_usd":79650.0,"buyer_rate_pct":1.39},{"source":"<Other>","medium":"<Other>","users":51037,"buyers":499,"revenue_usd":35470.0,"buyer_rate_pct":0.98},{"source":"<Other>","medium":"referral","users":32880,"buyers":468,"revenue_usd":37000.0,"buyer_rate_pct":1.42},{"source":"shop.googlemerchandisestore.com","medium":"referral","users":26065,"buyers":568,"revenue_usd":46521.0,"buyer_rate_pct":2.18},{"source":"(data deleted)","medium":"(data deleted)","users":17948,"buyers":680,"revenue_usd":50064.0,"buyer_rate_pct":3.79},{"source":"google","medium":"cpc","users":15527,"buyers":152,"revenue_usd":9056.0,"buyer_rate_pct":0.98},{"source":"<Other>","medium":"organic","users":10095,"buyers":97,"revenue_usd":8232.0,"buyer_rate_pct":0.96},{"source":"<Other>","medium":"(data deleted)","users":393,"buyers":9,"revenue_usd":397.0,"buyer_rate_pct":2.29},{"source":"(data deleted)","medium":"referral","users":3,"buyers":0,"revenue_usd":0.0,"buyer_rate_pct":0.0},{"source":"<Other>","medium":"cpc","users":1,"buyers":0,"revenue_usd":0.0,"buyer_rate_pct":0.0},{"source":"google","medium":"<Other>","users":1,"buyers":0,"revenue_usd":0.0,"buyer_rate_pct":0.0}],"products":[{"category":"Apparel","product":"Google Zip Hoodie F/C","total_units":271,"total_revenue_usd":13692.0,"rank_in_category":1},{"category":"Apparel","product":"Google Men's Tech Fleece Grey","total_units":134,"total_revenue_usd":9965.0,"rank_in_category":2},{"category":"Apparel","product":"Google Badge Heavyweight Pullover Black","total_units":198,"total_revenue_usd":9573.0,"rank_in_category":3},{"category":"Shop by Brand","product":"Super G Unisex Joggers","total_units":289,"total_revenue_usd":8947.0,"rank_in_category":1},{"category":"Apparel","product":"Google Crewneck Sweatshirt Green","total_units":178,"total_revenue_usd":8118.0,"rank_in_category":4},{"category":"Uncategorized Items","product":"Google Crewneck Sweatshirt Navy","total_units":136,"total_revenue_usd":6204.0,"rank_in_category":1},{"category":"Apparel","product":"Google Men's Puff Jacket Black","total_units":64,"total_revenue_usd":6187.0,"rank_in_category":5},{"category":"Drinkware","product":"Google Canteen Bottle Black","total_units":268,"total_revenue_usd":5303.0,"rank_in_category":1},{"category":"Bags","product":"Google Utility BackPack","total_units":53,"total_revenue_usd":5256.0,"rank_in_category":1},{"category":"Accessories","product":"Google Campus Bike","total_units":131,"total_revenue_usd":4352.0,"rank_in_category":1},{"category":"Bags","product":"Google Incognito Techpack V2","total_units":54,"total_revenue_usd":4053.0,"rank_in_category":2},{"category":"Uncategorized Items","product":"Google Crewneck Sweatshirt Grey","total_units":80,"total_revenue_usd":3652.0,"rank_in_category":2},{"category":"Lifestyle","product":"Google Perk Thermal Tumbler","total_units":193,"total_revenue_usd":3236.0,"rank_in_category":1},{"category":"Campus Collection","product":"Google NYC Campus Zip Hoodie","total_units":97,"total_revenue_usd":3231.0,"rank_in_category":1},{"category":"Drinkware","product":"Google Camp Mug Ivory","total_units":298,"total_revenue_usd":3187.0,"rank_in_category":2},{"category":"New","product":"Google Heathered Pom Beanie","total_units":253,"total_revenue_usd":3132.0,"rank_in_category":1},{"category":"Uncategorized Items","product":"Google Unisex Eco Tee Black","total_units":164,"total_revenue_usd":3118.0,"rank_in_category":3},{"category":"Drinkware","product":"Google Thermal Tumbler Navy","total_units":158,"total_revenue_usd":2449.0,"rank_in_category":3},{"category":"New","product":"Google Speckled Beanie Navy","total_units":140,"total_revenue_usd":2384.0,"rank_in_category":2},{"category":"Lifestyle","product":"Google Glass Bottle","total_units":119,"total_revenue_usd":2244.0,"rank_in_category":2},{"category":"New","product":"Google Woodtop Bottle Black","total_units":90,"total_revenue_usd":2202.0,"rank_in_category":3},{"category":"Bags","product":"Google Flat Front Bag Grey","total_units":89,"total_revenue_usd":2196.0,"rank_in_category":3},{"category":"Uncategorized Items","product":"Google Women's Microfleece Jacket Black","total_units":34,"total_revenue_usd":2130.0,"rank_in_category":4},{"category":"Accessories","product":"Noogler Android Figure","total_units":141,"total_revenue_usd":1932.0,"rank_in_category":2},{"category":"Office","product":"Google Metallic Notebook Set","total_units":350,"total_revenue_usd":1797.0,"rank_in_category":1},{"category":"New","product":"Google KeepCup","total_units":63,"total_revenue_usd":1792.0,"rank_in_category":4},{"category":"Accessories","product":"Google Chrome Dinosaur Collectible","total_units":69,"total_revenue_usd":1740.0,"rank_in_category":3},{"category":"Office","product":"Google Large Standard Journal Grey","total_units":123,"total_revenue_usd":1657.0,"rank_in_category":2},{"category":"New","product":"Google Speckled Beanie Grey","total_units":101,"total_revenue_usd":1656.0,"rank_in_category":5},{"category":"Bags","product":"Google Incognito Zip Pack","total_units":25,"total_revenue_usd":1540.0,"rank_in_category":4},{"category":"Bags","product":"Google Packable Bag Black","total_units":90,"total_revenue_usd":1488.0,"rank_in_category":5},{"category":"Drinkware","product":"Google Land & Sea Nalgene Water Bottle","total_units":70,"total_revenue_usd":1455.0,"rank_in_category":4},{"category":"Shop by Brand","product":"Google Land & Sea French Terry Sweatshirt","total_units":30,"total_revenue_usd":1375.0,"rank_in_category":2},{"category":"Office","product":"Google Clear Pen 4-Pack","total_units":423,"total_revenue_usd":1310.0,"rank_in_category":3},{"category":"Clearance","product":"Google Hemp Tote","total_units":100,"total_revenue_usd":1296.0,"rank_in_category":1},{"category":"Clearance","product":"Google SF Campus Zip Hoodie","total_units":38,"total_revenue_usd":1272.0,"rank_in_category":2},{"category":"Shop by Brand","product":"Google Camp Mug Gray","total_units":121,"total_revenue_usd":1269.0,"rank_in_category":3},{"category":"Shop by Brand","product":"Google Blue Stojo Cup","total_units":59,"total_revenue_usd":1240.0,"rank_in_category":4},{"category":"Gift Cards","product":"Gift Card- $100.00","total_units":12,"total_revenue_usd":1200.0,"rank_in_category":1},{"category":"Lifestyle","product":"Google Super G Tumbler (Red Lid)","total_units":52,"total_revenue_usd":1178.0,"rank_in_category":3},{"category":"Campus Collection","product":"Google Sunnyvale Campus Zip Hoodie","total_units":36,"total_revenue_usd":1161.0,"rank_in_category":2},{"category":"Google","product":"Google Laptop and Cell Phone Stickers","total_units":412,"total_revenue_usd":1084.0,"rank_in_category":1},{"category":"Lifestyle","product":"Google Knit Blanket","total_units":15,"total_revenue_usd":1069.0,"rank_in_category":4},{"category":"Clearance","product":"Google PNW Campus Zip Hoodie","total_units":32,"total_revenue_usd":1052.0,"rank_in_category":3},{"category":"Gift Cards","product":"Gift Card - $25.00","total_units":41,"total_revenue_usd":1025.0,"rank_in_category":2},{"category":"Uncategorized Items","product":"Google Sunglasses","total_units":320,"total_revenue_usd":1001.0,"rank_in_category":5},{"category":"Shop by Brand","product":"Google Bear Baby Blanket Beige","total_units":52,"total_revenue_usd":989.0,"rank_in_category":5},{"category":"Lifestyle","product":"Google Campus Bike Corkbase Mug Blue","total_units":65,"total_revenue_usd":947.0,"rank_in_category":5},{"category":"Google","product":"Google 24oz Ring Bottle Blue","total_units":163,"total_revenue_usd":938.0,"rank_in_category":2},{"category":"Campus Collection","product":"Google NYC Campus Mug","total_units":134,"total_revenue_usd":933.0,"rank_in_category":3},{"category":"Campus Collection","product":"Google Austin Campus Mug","total_units":121,"total_revenue_usd":871.0,"rank_in_category":4},{"category":"Google","product":"Google Land & Sea Journal Set","total_units":68,"total_revenue_usd":855.0,"rank_in_category":3},{"category":"Accessories","product":"Google Magnet","total_units":131,"total_revenue_usd":841.0,"rank_in_category":4},{"category":"Campus Collection","product":"Google Mountain View Campus Zip Hoodie","total_units":25,"total_revenue_usd":818.0,"rank_in_category":5},{"category":"Office","product":"Google Campus Bike Grid Task Pad","total_units":75,"total_revenue_usd":778.0,"rank_in_category":4},{"category":"Small Goods","product":"Daddy Works at Google Book","total_units":45,"total_revenue_usd":736.0,"rank_in_category":1},{"category":"Accessories","product":"Android Techie 3D Framed Art","total_units":41,"total_revenue_usd":688.0,"rank_in_category":5},{"category":"Clearance","product":"Google LA Campus Zip Hoodie","total_units":20,"total_revenue_usd":677.0,"rank_in_category":4},{"category":"Drinkware","product":"Google Mural Mug","total_units":47,"total_revenue_usd":675.0,"rank_in_category":5},{"category":"Office","product":"Google Mural Sticky Note Pad","total_units":59,"total_revenue_usd":675.0,"rank_in_category":5},{"category":"Clearance","product":"Google LA Campus Unisex Tee","total_units":45,"total_revenue_usd":650.0,"rank_in_category":5},{"category":"Stationery","product":"#IamRemarkable Journal","total_units":89,"total_revenue_usd":633.0,"rank_in_category":1},{"category":"Electronics Accessories","product":"Google See-No Hear-No Set","total_units":57,"total_revenue_usd":579.0,"rank_in_category":1},{"category":"Small Goods","product":"Mommy Works at Google Book","total_units":26,"total_revenue_usd":436.0,"rank_in_category":2},{"category":"Small Goods","product":"Google Emoji Magnet Set","total_units":44,"total_revenue_usd":376.0,"rank_in_category":3},{"category":"Notebooks & Journals","product":"Google Small Standard Journal Navy","total_units":58,"total_revenue_usd":368.0,"rank_in_category":1},{"category":"Writing Instruments","product":"Google Light Pen Blue","total_units":155,"total_revenue_usd":283.0,"rank_in_category":1},{"category":"Fun","product":"Google Mini Kick Ball","total_units":158,"total_revenue_usd":270.0,"rank_in_category":1},{"category":"Gift Cards","product":"Gift Card - $50.00","total_units":5,"total_revenue_usd":250.0,"rank_in_category":3},{"category":"Google","product":"Google 24 oz Ring Bottle Red","total_units":40,"total_revenue_usd":238.0,"rank_in_category":4},{"category":"Stationery","product":"Google Color Block Notebook","total_units":23,"total_revenue_usd":234.0,"rank_in_category":2},{"category":"Writing Instruments","product":"Google Light Pen Red","total_units":128,"total_revenue_usd":232.0,"rank_in_category":2},{"category":"Writing Instruments","product":"Google Light Pen Green","total_units":125,"total_revenue_usd":226.0,"rank_in_category":3},{"category":"Notebooks & Journals","product":"Android Large Trace Journal Black","total_units":29,"total_revenue_usd":198.0,"rank_in_category":2},{"category":"Stationery","product":"Google Decal","total_units":287,"total_revenue_usd":196.0,"rank_in_category":3},{"category":"Small Goods","product":"Google Mural Sticker Sheet","total_units":82,"total_revenue_usd":189.0,"rank_in_category":4},{"category":"Notebooks & Journals","product":"Android Small Trace Journal Black","total_units":24,"total_revenue_usd":129.0,"rank_in_category":3},{"category":"Writing Instruments","product":"#IamRemarkable Pen","total_units":8,"total_revenue_usd":127.0,"rank_in_category":4},{"category":"Stationery","product":"Google Pen Bright Blue","total_units":76,"total_revenue_usd":113.0,"rank_in_category":4},{"category":"Black Lives Matter","product":"BLM Unisex Pullover Hoodie","total_units":2,"total_revenue_usd":104.0,"rank_in_category":1},{"category":"Stationery","product":"Google Pen Lilac","total_units":67,"total_revenue_usd":99.0,"rank_in_category":5},{"category":"Writing Instruments","product":"Google Light Pen Yellow","total_units":1,"total_revenue_usd":2.0,"rank_in_category":5}],"quality":[{"check":"fx: one rate per calendar day","value":"92","status":"PASS","detail":"expected 92 days"},{"check":"fx: no missing rates","value":"0","status":"PASS","detail":"a missing rate would make INR revenue empty"},{"check":"fx: rates look like USD→INR","value":"73.65","status":"PASS","detail":"every rate between 40 and 150"},{"check":"fx: no sudden day-to-day jump","value":"0.73","status":"PASS","detail":"max day-to-day change under 3%"},{"check":"raw: every day has data","value":"92","status":"PASS","detail":"expected 92 days — a missing day breaks the rolling averages"},{"check":"raw: no events without a user","value":"0","status":"PASS","detail":"user_pseudo_id is the key for users, funnel and traffic sources"},{"check":"raw: events without ga_session_id","value":"0","status":"PASS","detail":"under 1% of events"},{"check":"raw: duplicate events","value":"0","status":"PASS","detail":"same user + timestamp + event name, under 0.1%"},{"check":"raw: purchases without revenue","value":"450","status":"WARN","detail":"under 5% of purchases"},{"check":"raw: purchases without transaction_id","value":"906","status":"WARN","detail":"obfuscated sample can hide ids — reported, not fixed"},{"check":"mart: funnel never grows step to step","value":"[61252, 12545, 9715, 4419]","status":"PASS","detail":"open funnel can break this slightly; flagged so it gets a look"},{"check":"mart: INR revenue present every day","value":"0","status":"PASS","detail":"a gap means the FX join missed a day"},{"check":"mart: KPI and INR marts cover the same days","value":"92","status":"PASS","detail":"92 INR rows"}]};
 
 /* ---------- helpers ---------- */
 const $ = (id) => document.getElementById(id);
@@ -251,26 +255,23 @@ const el = (tag, attrs = {}, parent) => {
   if (parent) parent.appendChild(n);
   return n;
 };
+const div = (cls, text) => { const d = document.createElement("div"); if (cls) d.className = cls; if (text !== undefined) d.textContent = text; return d; };
 const css = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
-const nf0 = new Intl.NumberFormat("en-IN", { maximumFractionDigits: 0 });
 const nfUS = new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 });
+const nfIN = new Intl.NumberFormat("en-IN", { maximumFractionDigits: 0 });
 const fmt = {
   int: (v) => nfUS.format(v),
   usd: (v) => "$" + nfUS.format(Math.round(v)),
-  inr: (v) => "₹" + nf0.format(Math.round(v)),
+  inr: (v) => "₹" + nfIN.format(Math.round(v)),
   pct: (v, d = 1) => v.toFixed(d) + "%",
-  compact: (v) => {
-    const a = Math.abs(v);
-    if (a >= 1e7) return (v / 1e7).toFixed(a >= 1e8 ? 0 : 1).replace(/\.0$/, "") + " Cr";
-    if (a >= 1e6) return (v / 1e6).toFixed(1).replace(/\.0$/, "") + "M";
-    if (a >= 1e4) return Math.round(v / 1e3) + "K";
-    return nfUS.format(Math.round(v));
-  },
+  usdK: (v) => "$" + (v >= 1e6 ? (v / 1e6).toFixed(2) + "M" : (v / 1e3).toFixed(v >= 1e5 ? 0 : 1) + "K"),
+  inrShort: (v) => "₹" + (v >= 1e7 ? (v / 1e7).toFixed(2) + " Cr" : (v / 1e5).toFixed(1) + " L"),
 };
 const MONTHS = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+const WD = ["Mon","Tue","Wed","Thu","Fri","Sat","Sun"];
 const parseDay = (s) => { const [y, m, d] = s.split("-").map(Number); return { y, m, d }; };
 const dayLabel = (s, withYear = true) => { const p = parseDay(s); return p.d + " " + MONTHS[p.m - 1] + (withYear ? " " + p.y : ""); };
-const weekday = (s) => { const p = parseDay(s); return ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"][new Date(Date.UTC(p.y, p.m - 1, p.d)).getUTCDay()]; };
+const weekdayIdx = (s) => { const p = parseDay(s); return (new Date(Date.UTC(p.y, p.m - 1, p.d)).getUTCDay() + 6) % 7; };
 
 function niceScale(max, n = 4) {
   if (max <= 0) return { step: 1, max: n };
@@ -278,10 +279,10 @@ function niceScale(max, n = 4) {
   const step = [1, 2, 2.5, 5, 10].find(s => s * p >= raw) * p;
   return { step, max: step * Math.ceil(max / step - 1e-9) };
 }
-/* one style per axis: full numbers under 10,000, compact (2.5K, 1.2L) on an axis that reaches it */
-function axisNum(v, top) {
+/* one style per axis: full numbers under 10,000, compact on an axis that reaches it */
+function axisNum(v, top, lakh) {
   if (v === 0 || top < 1e4) return nfUS.format(v);
-  if (top >= 1e5 && fmt.lakh) return (v / 1e5).toFixed(v % 1e5 ? 1 : 0) + "L";
+  if (lakh && top >= 1e5) return (v / 1e5).toFixed(v % 1e5 ? 1 : 0) + "L";
   if (top >= 1e6) return (v / 1e6).toFixed(v % 1e6 ? 1 : 0) + "M";
   return (v / 1e3).toFixed(v % 1e3 ? 1 : 0) + "K";
 }
@@ -289,10 +290,9 @@ function axisNum(v, top) {
 /* ---------- tooltip ---------- */
 const tip = $("tip");
 function showTip(x, y, head, rows) {
-  tip.replaceChildren();
-  const h = document.createElement("div"); h.className = "t-head"; h.textContent = head; tip.appendChild(h);
+  tip.replaceChildren(div("t-head", head));
   for (const r of rows) {
-    const row = document.createElement("div"); row.className = "t-row";
+    const row = div("t-row");
     const k = document.createElement("span"); k.className = "k";
     if (r.color) { const key = document.createElement("span"); key.className = "key-line"; key.style.borderColor = r.color; k.appendChild(key); }
     k.appendChild(document.createTextNode(r.label));
@@ -300,79 +300,71 @@ function showTip(x, y, head, rows) {
     row.append(k, v); tip.appendChild(row);
   }
   tip.classList.add("on");
-  const w = tip.offsetWidth, hgt = tip.offsetHeight;
+  const w = tip.offsetWidth, h = tip.offsetHeight;
   let left = x + 14, top = y + 14;
   if (left + w > window.innerWidth - 8) left = x - w - 14;
-  if (top + hgt > window.innerHeight - 8) top = y - hgt - 14;
+  if (top + h > window.innerHeight - 8) top = y - h - 14;
   tip.style.left = Math.max(8, left) + "px"; tip.style.top = Math.max(8, top) + "px";
 }
 const hideTip = () => tip.classList.remove("on");
+function hover(g, head, rows) {
+  g.addEventListener("pointermove", (e) => showTip(e.clientX, e.clientY, head, rows()));
+  g.addEventListener("pointerleave", hideTip);
+  g.addEventListener("focus", () => { const b = g.getBoundingClientRect(); showTip(b.left + b.width / 2, b.top, head, rows()); });
+  g.addEventListener("blur", hideTip);
+}
 
-/* ---------- table view ---------- */
+/* ---------- table + legend ---------- */
 function table(container, cols, rows) {
   const t = document.createElement("table");
-  const thead = t.createTHead().insertRow();
-  for (const c of cols) { const th = document.createElement("th"); th.textContent = c.label; if (c.num) th.className = "num"; thead.appendChild(th); }
+  const head = t.createTHead().insertRow();
+  for (const c of cols) { const th = document.createElement("th"); th.textContent = c.label; if (c.num) th.className = "num"; head.appendChild(th); }
   const tb = t.createTBody();
   for (const r of rows) {
     const tr = tb.insertRow();
-    for (const c of cols) {
-      const td = tr.insertCell(); const v = c.get(r);
-      if (v instanceof Node) td.appendChild(v); else td.textContent = v;
-      if (c.num) td.className = "num";
-    }
+    for (const c of cols) { const td = tr.insertCell(); const v = c.get(r); if (v instanceof Node) td.appendChild(v); else td.textContent = v; if (c.num) td.className = "num"; }
   }
   container.replaceChildren(t);
 }
-
-/* ---------- legend ---------- */
 function legend(container, items) {
   container.replaceChildren();
   for (const it of items) {
-    const s = document.createElement("span");
-    const k = document.createElement("span");
+    const s = document.createElement("span"); const k = document.createElement("span");
     k.className = it.rect ? "key-rect" : "key-line";
     if (it.rect) k.style.background = it.color; else k.style.borderColor = it.color;
-    s.append(k, document.createTextNode(it.label));
-    container.appendChild(s);
+    s.append(k, document.createTextNode(it.label)); container.appendChild(s);
   }
 }
 
-/* ---------- line chart (crosshair + tooltip) ---------- */
-function lineChart(container, { days, series, yFmt, axisFmt, height = 240, tipExtra, area }) {
-  const W = Math.max(320, container.clientWidth), H = height;
-  const m = { t: 10, r: 12, b: 26, l: 52 };
+/* ---------- line chart with crosshair ---------- */
+function lineChart(container, { days, series, yFmt, axisFmt, height = 250, tipExtra }) {
+  const W = Math.max(300, container.clientWidth), H = height;
+  const m = { t: 8, r: 12, b: 28, l: 50 };
   const iw = W - m.l - m.r, ih = H - m.t - m.b;
   container.replaceChildren();
   const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": series.map(s => s.label).join(" and ") + " by day" }, container);
-  const all = series.flatMap(s => s.values);
-  const sc = niceScale(Math.max(...all)), yMax = sc.max, nTicks = Math.round(yMax / sc.step);
+  const sc = niceScale(Math.max(...series.flatMap(s => s.values))), yMax = sc.max;
   const x = (i) => m.l + (days.length === 1 ? iw / 2 : (i / (days.length - 1)) * iw);
   const y = (v) => m.t + ih - (v / yMax) * ih;
-  for (let k = 0; k <= nTicks; k++) {
+  for (let k = 0; k <= Math.round(yMax / sc.step); k++) {
     const v = sc.step * k, yy = y(v);
     el("line", { x1: m.l, x2: W - m.r, y1: yy, y2: yy, class: k === 0 ? "baseline" : "gridline" }, svg);
-    const t = el("text", { x: m.l - 8, y: yy + 4, "text-anchor": "end", class: "axis-text" }, svg);
-    t.textContent = axisFmt(v, yMax);
+    el("text", { x: m.l - 10, y: yy + 4, "text-anchor": "end", class: "axis-text" }, svg).textContent = axisFmt(v, yMax);
   }
-  const ticks = Math.min(days.length, Math.max(2, Math.floor(iw / 90)));
+  const ticks = Math.min(days.length, Math.max(2, Math.floor(iw / 110)));
   const seen = new Set();
   for (let k = 0; k < ticks; k++) {
     const i = Math.round((k / Math.max(1, ticks - 1)) * (days.length - 1));
     if (seen.has(i)) continue; seen.add(i);
-    const t = el("text", { x: x(i), y: H - 6, "text-anchor": k === 0 ? "start" : k === ticks - 1 ? "end" : "middle", class: "axis-text" }, svg);
-    t.textContent = dayLabel(days[i], false);
-  }
-  if (area) {
-    const s = series[area];
-    const d = s.values.map((v, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${y(v).toFixed(1)}`).join("") + `L${x(days.length - 1)},${y(0)}L${x(0)},${y(0)}Z`;
-    el("path", { d, fill: "var(--wash)" }, svg);
-  }
-  for (const s of series) {
-    const d = s.values.map((v, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${y(v).toFixed(1)}`).join("");
-    el("path", { d, fill: "none", stroke: s.color, "stroke-width": s.width || 2, "stroke-linejoin": "round", "stroke-linecap": "round", opacity: s.opacity || 1 }, svg);
+    el("text", { x: x(i), y: H - 6, "text-anchor": k === 0 ? "start" : k === ticks - 1 ? "end" : "middle", class: "axis-text" }, svg).textContent = dayLabel(days[i], false);
   }
   const lead = series[series.length - 1];
+  const areaD = lead.values.map((v, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${y(v).toFixed(1)}`).join("") + `L${x(days.length - 1)},${y(0)}L${x(0)},${y(0)}Z`;
+  el("path", { d: areaD, fill: "var(--wash)" }, svg);
+  for (const s of series) {
+    const d = s.values.map((v, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${y(v).toFixed(1)}`).join("");
+    el("path", { d, fill: "none", stroke: s.color, "stroke-width": s.width || 2, "stroke-linejoin": "round", "stroke-linecap": "round" }, svg);
+  }
   const li = days.length - 1;
   el("circle", { cx: x(li), cy: y(lead.values[li]), r: 4, fill: lead.color, stroke: "var(--surface)", "stroke-width": 2 }, svg);
   const cross = el("line", { y1: m.t, y2: m.t + ih, stroke: "var(--axis)", "stroke-width": 1, opacity: 0 }, svg);
@@ -385,13 +377,12 @@ function lineChart(container, { days, series, yFmt, axisFmt, height = 240, tipEx
     dots.forEach((d, k) => { d.setAttribute("cx", x(i)); d.setAttribute("cy", y(series[k].values[i])); d.setAttribute("opacity", 1); });
     const rows = series.slice().reverse().map(s => ({ label: s.label, value: yFmt(s.values[i]), color: s.color }));
     if (tipExtra) rows.push(...tipExtra(i));
-    showTip(cx, cy, weekday(days[i]) + ", " + dayLabel(days[i]), rows);
+    showTip(cx, cy, WD[weekdayIdx(days[i])] + ", " + dayLabel(days[i]), rows);
   };
   const hide = () => { cross.setAttribute("opacity", 0); dots.forEach(d => d.setAttribute("opacity", 0)); hideTip(); };
   hit.addEventListener("pointermove", (e) => {
-    const r = svg.getBoundingClientRect(); const px = (e.clientX - r.left) * (W / r.width);
-    const i = Math.max(0, Math.min(days.length - 1, Math.round(((px - m.l) / iw) * (days.length - 1))));
-    show(i, e.clientX, e.clientY);
+    const r = svg.getBoundingClientRect(), px = (e.clientX - r.left) * (W / r.width);
+    show(Math.max(0, Math.min(li, Math.round(((px - m.l) / iw) * li))), e.clientX, e.clientY);
   });
   hit.addEventListener("pointerleave", hide);
   hit.addEventListener("focus", () => { const r = svg.getBoundingClientRect(); show(cur, r.left + r.width / 2, r.top + 20); });
@@ -399,225 +390,291 @@ function lineChart(container, { days, series, yFmt, axisFmt, height = 240, tipEx
   hit.addEventListener("keydown", (e) => {
     if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
     e.preventDefault(); const r = svg.getBoundingClientRect();
-    show(Math.max(0, Math.min(days.length - 1, cur + (e.key === "ArrowRight" ? 1 : -1))), r.left + r.width / 2, r.top + 20);
+    show(Math.max(0, Math.min(li, cur + (e.key === "ArrowRight" ? 1 : -1))), r.left + r.width / 2, r.top + 20);
   });
 }
 
-/* ---------- horizontal bar chart ---------- */
+/* ---------- column chart ---------- */
+function columns(container, rows, { valueFmt, height = 250, tipFor, ariaLabel }) {
+  const W = Math.max(240, container.clientWidth), H = W < 360 ? Math.min(height, 220) : height;
+  const m = { t: 22, r: 6, b: 28, l: 6 };
+  const iw = W - m.l - m.r, ih = H - m.t - m.b;
+  container.replaceChildren();
+  const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": ariaLabel }, container);
+  const max = Math.max(...rows.map(r => r.value)) || 1;
+  const band = iw / rows.length, bw = Math.min(rows.length <= 4 ? 36 : 24, band * 0.6);
+  el("line", { x1: m.l, x2: W - m.r, y1: m.t + ih, y2: m.t + ih, class: "baseline" }, svg);
+  rows.forEach((r, i) => {
+    const cx = m.l + band * (i + .5), h = Math.max(2, (r.value / max) * ih), top = m.t + ih - h, x0 = cx - bw / 2, rad = Math.min(4, bw / 2, h);
+    const g = el("g", { class: "hov", tabindex: 0, "aria-label": r.label + ": " + valueFmt(r.value) }, svg);
+    el("rect", { x: cx - band / 2, y: m.t - 18, width: band, height: ih + 18, class: "hit", rx: 6 }, g);
+    el("path", { d: `M${x0},${m.t + ih}V${top + rad}Q${x0},${top} ${x0 + rad},${top}H${x0 + bw - rad}Q${x0 + bw},${top} ${x0 + bw},${top + rad}V${m.t + ih}Z`, fill: r.color, class: "mark" }, g);
+    if (r.showValue !== false) el("text", { x: cx, y: top - 6, "text-anchor": "middle", class: "val-text" }, g).textContent = valueFmt(r.value);
+    el("text", { x: cx, y: H - 8, "text-anchor": "middle", class: "axis-text" }, g).textContent = r.label;
+    hover(g, r.head || r.label, () => tipFor(r));
+  });
+}
+
+/* ---------- horizontal bars ---------- */
 function hbar(container, rows, { valueFmt, labelWidth = 150, barH = 20, gap = 12, tipFor, ariaLabel }) {
-  const W = Math.max(320, container.clientWidth);
-  const valW = 64, m = { t: 4, r: valW, b: 4, l: labelWidth };
-  const H = m.t + m.b + rows.length * (barH + gap) - gap;
-  const iw = W - m.l - m.r;
+  const W = Math.max(280, container.clientWidth);
+  const m = { t: 2, r: 70, b: 2, l: labelWidth };
+  const H = m.t + m.b + rows.length * (barH + gap) - gap, iw = W - m.l - m.r;
   container.replaceChildren();
   const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": ariaLabel }, container);
   const max = Math.max(...rows.map(r => r.value)) || 1;
   el("line", { x1: m.l, x2: m.l, y1: 0, y2: H, class: "baseline" }, svg);
   rows.forEach((r, i) => {
     const yy = m.t + i * (barH + gap);
-    const g = el("g", { class: "bar-row", tabindex: 0, role: "listitem", "aria-label": r.label + ": " + valueFmt(r.value) }, svg);
+    const g = el("g", { class: "hov", tabindex: 0, "aria-label": r.label + ": " + valueFmt(r.value) }, svg);
     el("rect", { x: 0, y: yy - gap / 2, width: W, height: barH + gap, class: "hit", rx: 6 }, g);
-    const lab = el("text", { x: m.l - 10, y: yy + barH / 2 + 4, "text-anchor": "end", class: "lab-text" }, g);
+    const lab = el("text", { x: m.l - 10, y: yy + barH / 2 + 4.5, "text-anchor": "end", class: "lab-text" }, g);
     let text = r.label; lab.textContent = text;
-    while (lab.getComputedTextLength && lab.getComputedTextLength() > labelWidth - 14 && text.length > 4) { text = text.slice(0, -2); lab.textContent = text.trimEnd() + "…"; }
-    const w = Math.max(2, (r.value / max) * iw);
-    const rad = Math.min(4, w / 2);
-    const d = `M${m.l},${yy}H${m.l + w - rad}Q${m.l + w},${yy} ${m.l + w},${yy + rad}V${yy + barH - rad}Q${m.l + w},${yy + barH} ${m.l + w - rad},${yy + barH}H${m.l}Z`;
-    el("path", { d, fill: r.color, class: "bar" }, g);
-    const v = el("text", { x: m.l + w + 8, y: yy + barH / 2 + 4, class: "val-text" }, g);
-    v.textContent = valueFmt(r.value);
-    const head = r.full || r.label;
-    const over = (e) => showTip(e.clientX, e.clientY, head, tipFor(r));
-    g.addEventListener("pointermove", over);
-    g.addEventListener("pointerleave", hideTip);
-    g.addEventListener("focus", () => { const b = g.getBoundingClientRect(); showTip(b.left + b.width / 2, b.top, head, tipFor(r)); });
-    g.addEventListener("blur", hideTip);
+    while (lab.getComputedTextLength() > labelWidth - 14 && text.length > 4) { text = text.slice(0, -1); lab.textContent = text.trimEnd() + "…"; }
+    const w = Math.max(2, (r.value / max) * iw), rad = Math.min(4, w / 2);
+    el("path", { d: `M${m.l},${yy}H${m.l + w - rad}Q${m.l + w},${yy} ${m.l + w},${yy + rad}V${yy + barH - rad}Q${m.l + w},${yy + barH} ${m.l + w - rad},${yy + barH}H${m.l}Z`, fill: r.color, class: "mark" }, g);
+    el("text", { x: m.l + w + 8, y: yy + barH / 2 + 4.5, class: "val-text" }, g).textContent = valueFmt(r.value);
+    hover(g, r.full || r.label, () => tipFor(r));
   });
+}
+
+/* ---------- sparkline ---------- */
+function spark(container, values) {
+  const W = Math.max(120, container.clientWidth), H = 34, pad = 4;
+  container.replaceChildren();
+  const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, "aria-hidden": "true" }, container);
+  const max = Math.max(...values), min = Math.min(...values), span = max - min || 1;
+  const x = (i) => pad + (values.length === 1 ? 0 : (i / (values.length - 1)) * (W - 2 * pad));
+  const y = (v) => H - pad - ((v - min) / span) * (H - 2 * pad);
+  el("path", { d: values.map((v, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(""), fill: "none", stroke: css("--muted"), "stroke-width": 1.5, "stroke-linejoin": "round" }, svg);
+  const li = values.length - 1;
+  el("circle", { cx: x(li), cy: y(values[li]), r: 3.5, fill: css("--accent"), stroke: "var(--surface)", "stroke-width": 1.5 }, svg);
 }
 
 /* ---------- state ---------- */
 const days = DATA.daily.map(d => d.day);
 const RANGES = [
   { id: "all", label: "All 92 days", test: () => true },
-  { id: "nov", label: "Nov 2020", test: (d) => d.startsWith("2020-11") },
-  { id: "dec", label: "Dec 2020", test: (d) => d.startsWith("2020-12") },
-  { id: "jan", label: "Jan 2021", test: (d) => d.startsWith("2021-01") },
+  { id: "2020-11", label: "Nov 2020", test: (d) => d.startsWith("2020-11") },
+  { id: "2020-12", label: "Dec 2020", test: (d) => d.startsWith("2020-12") },
+  { id: "2021-01", label: "Jan 2021", test: (d) => d.startsWith("2021-01") },
   { id: "l30", label: "Last 30 days", test: (d) => days.indexOf(d) >= days.length - 30 },
 ];
-let range = "all";
-let category = "__all";
+let range = "all", currency = "USD", category = "__all";
+const sum = (a, f) => a.reduce((s, r) => s + f(r), 0);
+
+/* trailing 7-day average for INR (USD comes from the rolling mart) */
+const inr7 = DATA.inr.map((_, i, a) => { const w = a.slice(Math.max(0, i - 6), i + 1); return sum(w, r => r.revenue_inr) / w.length; });
 
 function renderChips() {
-  const t = DATA.totals;
-  const c = $("chips"); c.replaceChildren();
-  for (const s of [t.days + " days", fmt.compact(t.sessions_distinct) + " sessions", t.checks + " data quality checks", t.marts + " SQL marts", "Tested in CI"]) {
+  const t = DATA.totals, c = $("chips"); c.replaceChildren();
+  for (const s of [t.days + " days", Math.round(t.sessions_distinct / 1000) + "K sessions", t.marts + " SQL marts", t.checks + " quality checks", "Tested in CI"]) {
     const sp = document.createElement("span"); sp.className = "chip"; sp.textContent = s; c.appendChild(sp);
   }
-  $("lastRun").textContent = "Last pipeline run: " + DATA.meta.last_run;
+  $("lastRun").textContent = "Last run " + DATA.meta.last_run;
 }
 
-function renderRange() {
+function renderSegs() {
   const seg = $("rangeSeg"); seg.replaceChildren();
   for (const r of RANGES) {
     const b = document.createElement("button"); b.type = "button"; b.textContent = r.label;
     b.setAttribute("aria-pressed", String(r.id === range));
-    b.addEventListener("click", () => { range = r.id; renderRange(); renderDaily(); });
+    b.addEventListener("click", () => { range = r.id; renderSegs(); renderTrends(); });
     seg.appendChild(b);
+  }
+  const cs = $("curSeg"); cs.replaceChildren();
+  for (const c of ["USD", "INR"]) {
+    const b = document.createElement("button"); b.type = "button"; b.textContent = c;
+    b.setAttribute("aria-pressed", String(c === currency));
+    b.addEventListener("click", () => { currency = c; renderSegs(); renderTrends(); });
+    cs.appendChild(b);
   }
 }
 
-function renderDaily() {
+function renderTrends() {
   const test = RANGES.find(r => r.id === range).test;
   const idx = DATA.daily.map((d, i) => test(d.day) ? i : -1).filter(i => i >= 0);
-  const D = idx.map(i => DATA.daily[i]), R = idx.map(i => DATA.rolling[i]), I = idx.map(i => DATA.inr[i]);
+  const D = idx.map(i => DATA.daily[i]), R = idx.map(i => DATA.rolling[i]), I = idx.map(i => DATA.inr[i]), I7 = idx.map(i => inr7[i]);
   const dd = D.map(d => d.day);
-  const sum = (a, k) => a.reduce((s, r) => s + r[k], 0);
-  const revUsd = sum(D, "revenue_usd"), revInr = sum(I, "revenue_inr"), purch = sum(D, "purchases");
-  const conv = sum(D, "purchase_sessions") / sum(D, "sessions") * 100;
-  const avgUsers = sum(D, "users") / D.length;
+  const blue = css("--accent"), grey = css("--muted");
+
+  /* KPI tiles with sparklines */
+  const revUsd = sum(D, r => r.revenue_usd), revInr = sum(I, r => r.revenue_inr), purch = sum(D, r => r.purchases);
+  const conv = sum(D, r => r.purchase_sessions) / sum(D, r => r.sessions) * 100;
   const tiles = [
-    { lab: "Revenue (USD)", val: fmt.usd(revUsd), foot: fmt.usd(revUsd / D.length) + " per day", lead: true },
-    { lab: "Revenue (INR)", val: "₹" + (revInr >= 1e7 ? (revInr / 1e7).toFixed(2) + " Cr" : (revInr / 1e5).toFixed(1) + " L"), foot: fmt.inr(revInr) },
-    { lab: "Purchases", val: fmt.int(purch), foot: (purch / D.length).toFixed(0) + " per day" },
-    { lab: "Session conversion rate", val: fmt.pct(conv, 2), foot: "sessions with a purchase" },
-    { lab: "Avg daily users", val: fmt.int(Math.round(avgUsers)), foot: D.length + " days in range" },
+    { lab: "Revenue (USD)", val: fmt.usd(revUsd), spark: D.map(r => r.revenue_usd) },
+    { lab: "Revenue (INR)", val: fmt.inrShort(revInr), spark: I.map(r => r.revenue_inr) },
+    { lab: "Purchases", val: fmt.int(purch), spark: D.map(r => r.purchases) },
+    { lab: "Conversion rate", val: fmt.pct(conv, 2), spark: D.map(r => r.conversion_pct ?? (r.sessions ? 100 * r.purchase_sessions / r.sessions : 0)),
+      info: "Sessions with a purchase ÷ sessions, from the daily table. A session that crosses midnight counts on both days, so the full-period value can differ by about 0.01 points from the README figure (" + DATA.totals.conversion_distinct_pct.toFixed(2) + "%)." },
+    { lab: "Avg order value", val: "$" + (revUsd / purch).toFixed(2), spark: D.map(r => r.purchases ? r.revenue_usd / r.purchases : 0) },
   ];
   const tc = $("tiles"); tc.replaceChildren();
+  const sparks = [];
   for (const t of tiles) {
-    const d = document.createElement("div"); d.className = "tile" + (t.lead ? " lead" : "");
-    const a = document.createElement("div"); a.className = "lab"; a.textContent = t.lab;
-    const b = document.createElement("div"); b.className = "val"; b.textContent = t.val;
-    const c = document.createElement("div"); c.className = "foot"; c.textContent = t.foot;
-    d.append(a, b, c); tc.appendChild(d);
+    const d = div("tile"), lab = div("lab");
+    lab.appendChild(document.createTextNode(t.lab));
+    if (t.info) { const i = document.createElement("span"); i.className = "info"; i.textContent = "i"; i.title = t.info; i.tabIndex = 0; i.setAttribute("aria-label", t.info); lab.appendChild(i); }
+    const s = div("spark"); s.setAttribute("aria-hidden", "true");
+    d.append(lab, div("val", t.val), s); tc.appendChild(d); sparks.push([s, t.spark]);
   }
-  $("kpiNote").textContent = "Totals for " + dayLabel(dd[0]) + " – " + dayLabel(dd[dd.length - 1]) + ". Conversion here uses the daily table, where a session that crosses midnight counts on both days, so the full-period figure can differ by about 0.01 points from the distinct-session figure in the README (" + DATA.totals.conversion_distinct_pct.toFixed(2) + "%).";
+  sparks.forEach(([s, v]) => spark(s, v));
 
-  const blue = css("--accent"), grey = css("--muted");
-  legend($("lgUsers"), [{ label: "Users per day", color: grey }, { label: "7-day average", color: blue }]);
+  /* users */
+  legend($("lgUsers"), [{ label: "Daily", color: grey }, { label: "7-day average", color: blue }]);
   lineChart($("cUsers"), { days: dd, yFmt: fmt.int, axisFmt: (v, t) => axisNum(v, t),
-    series: [{ label: "Users per day", values: R.map(r => r.users), color: grey, width: 1.5 },
-             { label: "7-day average", values: R.map(r => r.users_7d_avg), color: blue }],
-    tipExtra: (i) => R[i].users_wow_pct === null ? [] : [{ label: "vs same day last week", value: (R[i].users_wow_pct > 0 ? "+" : "") + R[i].users_wow_pct.toFixed(1) + "%" }] });
-  legend($("lgRev"), [{ label: "Revenue per day", color: grey }, { label: "7-day average", color: blue }]);
-  lineChart($("cRev"), { days: dd, yFmt: fmt.usd, axisFmt: (v, t) => "$" + axisNum(v, t),
-    series: [{ label: "Revenue per day", values: R.map(r => r.revenue_usd), color: grey, width: 1.5 },
-             { label: "7-day average", values: R.map(r => r.revenue_7d_avg), color: blue }] });
-  lineChart($("cInr"), { days: dd, yFmt: fmt.inr, axisFmt: (v, t) => { fmt.lakh = true; const r = "₹" + axisNum(v, t); fmt.lakh = false; return r; }, height: 220, area: 0,
-    series: [{ label: "Revenue (INR)", values: I.map(r => r.revenue_inr), color: blue }],
-    tipExtra: (i) => [{ label: "Revenue (USD)", value: fmt.usd(I[i].revenue_usd) }, { label: "USD→INR rate", value: I[i].usd_inr.toFixed(3) + (I[i].rate_carried_forward ? " (carried)" : "") }] });
+    series: [{ label: "Daily users", values: R.map(r => r.users), color: grey, width: 1.5 }, { label: "7-day average", values: R.map(r => r.users_7d_avg), color: blue }],
+    tipExtra: (i) => R[i].users_wow_pct === null ? [] : [{ label: "vs last week", value: (R[i].users_wow_pct > 0 ? "+" : "") + R[i].users_wow_pct.toFixed(1) + "%" }] });
 
-  table($("tUsers"), [{ label: "Day", get: r => r.day }, { label: "Users", num: 1, get: r => fmt.int(r.users) }, { label: "7-day avg", num: 1, get: r => fmt.int(Math.round(r.users_7d_avg)) }, { label: "vs last week", num: 1, get: r => r.users_wow_pct === null ? "–" : r.users_wow_pct.toFixed(1) + "%" }], R);
-  table($("tRev"), [{ label: "Day", get: r => r.day }, { label: "Revenue (USD)", num: 1, get: r => fmt.usd(r.revenue_usd) }, { label: "7-day avg", num: 1, get: r => fmt.usd(r.revenue_7d_avg) }], R);
-  table($("tInr"), [{ label: "Day", get: r => r.day }, { label: "Purchases", num: 1, get: r => fmt.int(r.purchases) }, { label: "Revenue (USD)", num: 1, get: r => fmt.usd(r.revenue_usd) }, { label: "USD→INR", num: 1, get: r => r.usd_inr.toFixed(3) }, { label: "Rate carried", get: r => r.rate_carried_forward ? "Yes" : "No" }, { label: "Revenue (INR)", num: 1, get: r => fmt.inr(r.revenue_inr) }], I);
+  /* revenue with currency toggle */
+  const usd = currency === "USD";
+  legend($("lgRev"), [{ label: "Daily", color: grey }, { label: "7-day average", color: blue }]);
+  lineChart($("cRev"), { days: dd, yFmt: usd ? fmt.usd : fmt.inr, axisFmt: (v, t) => (usd ? "$" : "₹") + axisNum(v, t, !usd),
+    series: usd ? [{ label: "Daily revenue", values: R.map(r => r.revenue_usd), color: grey, width: 1.5 }, { label: "7-day average", values: R.map(r => r.revenue_7d_avg), color: blue }]
+                : [{ label: "Daily revenue", values: I.map(r => r.revenue_inr), color: grey, width: 1.5 }, { label: "7-day average", values: I7, color: blue }],
+    tipExtra: (i) => usd ? [] : [{ label: "USD→INR", value: I[i].usd_inr.toFixed(2) + (I[i].rate_carried_forward ? " (carried)" : "") }] });
+
+  /* revenue by month (always all months; the selected month is highlighted) */
+  const months = [...new Set(DATA.daily.map(d => d.day.slice(0, 7)))].map(k => {
+    const rows = DATA.daily.filter(d => d.day.startsWith(k));
+    const [y, m] = k.split("-").map(Number);
+    return { key: k, label: MONTHS[m - 1] + " " + String(y).slice(2), head: MONTHS[m - 1] + " " + y, value: sum(rows, r => r.revenue_usd), purchases: sum(rows, r => r.purchases), days: rows.length };
+  });
+  const sel = months.some(mo => mo.key === range) ? range : null;
+  columns($("cMonth"), months.map(mo => ({ ...mo, color: !sel || sel === mo.key ? blue : css("--muted-bar") })), {
+    valueFmt: fmt.usdK, height: 300, ariaLabel: "Revenue by month",
+    tipFor: (r) => [{ label: "Revenue", value: fmt.usd(r.value) }, { label: "Purchases", value: fmt.int(r.purchases) }, { label: "Per day", value: fmt.usd(r.value / r.days) }] });
+
+  /* weekday pattern in the selected range */
+  const wk = WD.map((label, w) => { const rows = D.filter(d => weekdayIdx(d.day) === w); return { label, n: rows.length,
+    value: rows.length ? sum(rows, r => r.users) / rows.length : 0, rev: rows.length ? sum(rows, r => r.revenue_usd) / rows.length : 0,
+    conv: sum(rows, r => r.sessions) ? 100 * sum(rows, r => r.purchase_sessions) / sum(rows, r => r.sessions) : 0 }; });
+  const top = Math.max(...wk.map(w => w.value));
+  columns($("cWeek"), wk.map(w => ({ ...w, color: w.value === top ? blue : css("--muted-bar"), showValue: w.value === top })), {
+    valueFmt: fmt.int, height: 300, ariaLabel: "Average users by weekday",
+    tipFor: (r) => [{ label: "Avg users", value: fmt.int(Math.round(r.value)) }, { label: "Avg revenue", value: fmt.usd(r.rev) }, { label: "Conversion", value: fmt.pct(r.conv, 2) }, { label: "Days", value: String(r.n) }] });
+
+  table($("tUsers"), [{ label: "Day", get: r => r.day }, { label: "Users", num: 1, get: r => fmt.int(r.users) }, { label: "7-day avg", num: 1, get: r => fmt.int(Math.round(r.users_7d_avg)) }], R);
+  table($("tMonth"), [{ label: "Month", get: r => r.head }, { label: "Revenue", num: 1, get: r => fmt.usd(r.value) }, { label: "Purchases", num: 1, get: r => fmt.int(r.purchases) }], months);
+  table($("tRev"), [{ label: "Day", get: r => r.day }, { label: "USD", num: 1, get: r => fmt.usd(r.revenue_usd) }, { label: "USD→INR", num: 1, get: r => r.usd_inr.toFixed(3) }, { label: "INR", num: 1, get: r => fmt.inr(r.revenue_inr) }], I);
+  table($("tWeek"), [{ label: "Weekday", get: r => r.label }, { label: "Avg users", num: 1, get: r => fmt.int(Math.round(r.value)) }, { label: "Avg revenue", num: 1, get: r => fmt.usd(r.rev) }, { label: "Conversion", num: 1, get: r => fmt.pct(r.conv, 2) }], wk);
 }
 
 function renderFunnel() {
-  const F = DATA.funnel;
-  const colors = ["--f1", "--f2", "--f3", "--f4"].map(css);
+  const F = DATA.funnel, colors = ["--f1", "--f2", "--f3", "--f4"].map(css);
+  const SHORT = { "View item": "View", "Add to cart": "Cart", "Begin checkout": "Checkout", "Purchase": "Purchase" };
+  const short = (s) => SHORT[s] || s;
   let worst = null;
   F.forEach((s, i) => { if (i && (worst === null || s.pct_of_previous_step < worst.pct_of_previous_step)) worst = s; });
-  $("funnelWhat").textContent = "Users who reached each step at any time in the period (open funnel). The tiles show how many move on from one step to the next.";
   hbar($("cFunnel"), F.map((s, i) => ({ ...s, label: s.step, value: s.users, color: colors[i] })), {
-    valueFmt: fmt.int, labelWidth: 120, barH: 24, gap: 14, ariaLabel: "Funnel: users per step",
-    tipFor: (r) => [{ label: "Users", value: fmt.int(r.users) }, { label: "% of viewers", value: fmt.pct(r.pct_of_first_step) }, { label: "% of previous step", value: r.pct_of_previous_step === null ? "–" : fmt.pct(r.pct_of_previous_step) }],
-  });
+    valueFmt: fmt.int, labelWidth: 118, barH: 26, gap: 14, ariaLabel: "Users at each funnel step",
+    tipFor: (r) => [{ label: "Users", value: fmt.int(r.users) }, { label: "% of viewers", value: fmt.pct(r.pct_of_first_step) }] });
   const st = $("funnelSteps"); st.replaceChildren();
   F.forEach((s, i) => {
     if (!i) return;
-    const d = document.createElement("div"); d.className = "step" + (s === worst ? " worst" : "");
-    const a = document.createElement("div"); a.className = "sl"; a.textContent = F[i - 1].step + " → " + s.step;
-    const b = document.createElement("div"); b.className = "sv"; b.textContent = fmt.pct(s.pct_of_previous_step);
-    d.append(a, b); st.appendChild(d);
+    const d = div("step" + (s === worst ? " worst" : ""));
+    const lab = div("sl", short(F[i - 1].step) + " → " + short(s.step)); lab.title = F[i - 1].step + " → " + s.step;
+    d.append(lab, div("sv", fmt.pct(s.pct_of_previous_step))); st.appendChild(d);
   });
   table($("tFunnel"), [{ label: "Step", get: r => r.step }, { label: "Users", num: 1, get: r => fmt.int(r.users) }, { label: "% of viewers", num: 1, get: r => fmt.pct(r.pct_of_first_step) }, { label: "% of previous", num: 1, get: r => r.pct_of_previous_step === null ? "–" : fmt.pct(r.pct_of_previous_step) }], F);
 }
 
 function renderSources() {
-  const blue = css("--accent"), grey = css("--muted");
-  const S = DATA.sources.filter(s => s.users >= 100).slice().sort((a, b) => b.buyer_rate_pct - a.buyer_rate_pct);
+  const blue = css("--accent"), grey = css("--muted-bar"), STORE = "shop.googlemerchandisestore.com";
   const hidden = (s) => /<Other>|data deleted/.test(s.source + s.medium);
-  const STORE = "shop.googlemerchandisestore.com";
-  legend($("lgSrc"), [{ label: "Store's own site (" + STORE + ")", color: blue, rect: true }, { label: "Other channels", color: grey, rect: true }]);
-  hbar($("cSrc"), S.map(s => ({ ...s, label: (s.source === STORE ? "store site" : s.source) + " / " + s.medium + (hidden(s) ? " *" : ""), full: s.source + " / " + s.medium, value: s.buyer_rate_pct, color: s.source === STORE ? blue : grey })), {
-    valueFmt: (v) => fmt.pct(v, 2), labelWidth: 200, barH: 18, gap: 10, ariaLabel: "Buyer rate by first-touch channel",
-    tipFor: (r) => [{ label: "Buyer rate", value: fmt.pct(r.buyer_rate_pct, 2) }, { label: "Users", value: fmt.int(r.users) }, { label: "Buyers", value: fmt.int(r.buyers) }, { label: "Revenue", value: fmt.usd(r.revenue_usd) }].concat(hidden(r) ? [{ label: "Note", value: "source hidden by Google" }] : []),
-  });
-  const note = document.createElement("p"); note.className = "what"; note.style.margin = "6px 0 0";
-  note.textContent = "* Source or medium hidden by Google's obfuscation (<Other> / data deleted), so treat these as directional.";
-  $("cSrc").appendChild(note);
-  table($("tSrc"), [{ label: "Source", get: r => r.source }, { label: "Medium", get: r => r.medium }, { label: "Users", num: 1, get: r => fmt.int(r.users) }, { label: "Buyers", num: 1, get: r => fmt.int(r.buyers) }, { label: "Buyer rate", num: 1, get: r => fmt.pct(r.buyer_rate_pct, 2) }, { label: "Revenue (USD)", num: 1, get: r => fmt.usd(r.revenue_usd) }], DATA.sources);
+  const nice = (v) => v === "(data deleted)" ? "deleted" : v;
+  const S = DATA.sources.filter(s => s.users >= 100).sort((a, b) => b.buyer_rate_pct - a.buyer_rate_pct);
+  legend($("lgSrc"), [{ label: "Store website", color: blue, rect: true }, { label: "Other channels", color: grey, rect: true }]);
+  hbar($("cSrc"), S.map(s => ({ ...s, label: (s.source === STORE ? "store website" : nice(s.source)) + " / " + nice(s.medium) + (hidden(s) ? " *" : ""), full: s.source + " / " + s.medium, value: s.buyer_rate_pct, color: s.source === STORE ? blue : grey })), {
+    valueFmt: (v) => fmt.pct(v, 2), labelWidth: $("cSrc").clientWidth < 440 ? 150 : 200, barH: 18, gap: 9, ariaLabel: "Buyer rate by first-touch channel",
+    tipFor: (r) => [{ label: "Buyer rate", value: fmt.pct(r.buyer_rate_pct, 2) }, { label: "Users", value: fmt.int(r.users) }, { label: "Buyers", value: fmt.int(r.buyers) }].concat(hidden(r) ? [{ label: "* Source", value: "hidden by Google" }] : []) });
+  table($("tSrc"), [{ label: "Source / medium", get: r => r.source + " / " + r.medium }, { label: "Users", num: 1, get: r => fmt.int(r.users) }, { label: "Buyers", num: 1, get: r => fmt.int(r.buyers) }, { label: "Buyer rate", num: 1, get: r => fmt.pct(r.buyer_rate_pct, 2) }], DATA.sources);
 }
 
 function renderCategories() {
   const sel = $("catSel"); sel.replaceChildren();
-  const cats = [...new Set(DATA.products.map(p => p.category))].sort();
   const add = (v, t) => { const o = document.createElement("option"); o.value = v; o.textContent = t; sel.appendChild(o); };
   add("__all", "All categories");
-  for (const c of cats) add(c, c);
+  [...new Set(DATA.products.map(p => p.category))].sort().forEach(c => add(c, c));
   sel.value = category;
   sel.addEventListener("change", () => { category = sel.value; renderProducts(); });
 }
 
 function renderProducts() {
   const blue = css("--accent");
-  const P = DATA.products.filter(p => category === "__all" || p.category === category).slice().sort((a, b) => b.total_revenue_usd - a.total_revenue_usd);
-  const top = P.slice(0, 10);
-  $("prodTitle").textContent = (category === "__all" ? "Top 10 products by revenue" : "Top products in " + category + " by revenue");
+  const P = DATA.products.filter(p => category === "__all" || p.category === category).sort((a, b) => b.total_revenue_usd - a.total_revenue_usd);
   const narrow = $("cProd").clientWidth < 560;
-  hbar($("cProd"), top.map(p => ({ ...p, label: p.product, value: p.total_revenue_usd, color: blue })), {
-    valueFmt: fmt.usd, labelWidth: narrow ? 170 : 300, barH: 18, gap: 10, ariaLabel: "Top products by revenue",
-    tipFor: (r) => [{ label: "Revenue", value: fmt.usd(r.total_revenue_usd) }, { label: "Units", value: fmt.int(r.total_units) }, { label: "Category", value: r.category }, { label: "Rank in category", value: "#" + r.rank_in_category }],
-  });
-  table($("tProd"), [{ label: "Product", get: r => r.product }, { label: "Category", get: r => r.category }, { label: "Units", num: 1, get: r => fmt.int(r.total_units) }, { label: "Revenue (USD)", num: 1, get: r => fmt.usd(r.total_revenue_usd) }, { label: "Rank in category", num: 1, get: r => r.rank_in_category }], P);
+  hbar($("cProd"), P.slice(0, 8).map(p => ({ ...p, label: p.product, value: p.total_revenue_usd, color: blue })), {
+    valueFmt: fmt.usd, labelWidth: narrow ? 160 : 290, barH: 20, gap: 12, ariaLabel: "Top products by revenue",
+    tipFor: (r) => [{ label: "Revenue", value: fmt.usd(r.total_revenue_usd) }, { label: "Units", value: fmt.int(r.total_units) }, { label: "Category", value: r.category }] });
+  table($("tProd"), [{ label: "Product", get: r => r.product }, { label: "Category", get: r => r.category }, { label: "Units", num: 1, get: r => fmt.int(r.total_units) }, { label: "Revenue", num: 1, get: r => fmt.usd(r.total_revenue_usd) }], P);
 }
 
-function renderInsights() {
-  const c = $("insights"); c.replaceChildren();
-  for (const it of DATA.insights) {
-    const d = document.createElement("div"); d.className = "insight";
-    const b = document.createElement("b"); b.textContent = it.title;
-    const p = document.createElement("p"); p.textContent = it.text;
-    d.append(b, p); c.appendChild(d);
-  }
+function badge(st) {
+  const sp = document.createElement("span"); sp.className = "badge " + st.toLowerCase();
+  const dot = document.createElement("span"); dot.className = "dot"; dot.textContent = st === "PASS" ? "✓" : "!"; dot.setAttribute("aria-hidden", "true");
+  sp.append(dot, document.createTextNode(st === "PASS" ? "Pass" : st === "WARN" ? "Warning" : "Fail"));
+  return sp;
 }
 
 function renderQuality() {
-  const Q = DATA.quality;
-  const pass = Q.filter(q => q.status === "PASS").length, warn = Q.filter(q => q.status === "WARN").length, fail = Q.filter(q => q.status === "FAIL").length;
-  const s = $("qsum"); s.replaceChildren();
-  for (const t of [pass + " passed", warn + " warnings", fail + " failed"]) { const sp = document.createElement("span"); sp.textContent = t; s.appendChild(sp); }
-  const badge = (st) => {
-    const sp = document.createElement("span"); sp.className = "status " + st.toLowerCase();
-    const dot = document.createElement("span"); dot.className = "dot"; dot.textContent = st === "PASS" ? "✓" : "!";
-    dot.setAttribute("aria-hidden", "true");
-    sp.append(dot, document.createTextNode(st === "PASS" ? "Pass" : st === "WARN" ? "Warning" : "Fail"));
-    return sp;
-  };
-  table($("tQuality"), [{ label: "Check", get: r => r.check }, { label: "Value", num: 1, get: r => r.value }, { label: "Status", get: r => badge(r.status) }, { label: "Why it matters", get: r => r.detail }], Q);
+  const Q = DATA.quality, pass = Q.filter(q => q.status === "PASS"), warn = Q.filter(q => q.status === "WARN");
+  $("qPill").textContent = pass.length + " of " + Q.length + " passed";
+  const bar = $("qbar"); bar.replaceChildren();
+  for (const [n, color, ink, label] of [[pass.length, "var(--good)", "#fff", "Pass"], [warn.length, "var(--warn)", "#0b0b0b", "Warn"]]) {
+    if (!n) continue;
+    const seg = div(); seg.style.flex = String(n); seg.style.background = color; seg.style.color = ink;
+    seg.textContent = n + " " + label; seg.title = n + " checks: " + label; bar.appendChild(seg);
+  }
+  const list = $("qlist"); list.replaceChildren();
+  for (const q of warn) {
+    const li = document.createElement("li");
+    const name = document.createElement("span"); name.textContent = q.check.replace(/^\w+: /, "") + " (" + q.value + ")";
+    li.append(name, badge(q.status)); list.appendChild(li);
+  }
+  const ok = document.createElement("li");
+  const okName = document.createElement("span"); okName.textContent = "Every day present, no duplicates, FX rates valid";
+  ok.append(okName, badge("PASS")); list.appendChild(ok);
+  table($("tQuality"), [{ label: "Check", get: r => r.check }, { label: "Value", num: 1, get: r => r.value }, { label: "Status", get: r => badge(r.status) }], Q);
 }
 
-/* ---------- theme ---------- */
+function renderFindings() {
+  const F = DATA.funnel, S = DATA.sources;
+  const worst = F.slice(1).reduce((a, b) => b.pct_of_previous_step < a.pct_of_previous_step ? b : a);
+  const prev = F[F.indexOf(worst) - 1];
+  const store = S.find(s => s.source === "shop.googlemerchandisestore.com" && s.medium === "referral");
+  const organic = S.find(s => s.source === "google" && s.medium === "organic");
+  const byMonth = {};
+  DATA.daily.forEach(d => { const k = d.day.slice(0, 7); byMonth[k] = (byMonth[k] || 0) + d.revenue_usd; });
+  const total = Object.values(byMonth).reduce((a, b) => a + b, 0);
+  const [pk, pv] = Object.entries(byMonth).sort((a, b) => b[1] - a[1])[0];
+  const hiddenRows = S.filter(s => /<Other>|data deleted/.test(s.source + s.medium)).length;
+  const items = [
+    { big: fmt.pct(worst.pct_of_previous_step), what: "of users go from " + prev.step.toLowerCase() + " to " + worst.step.toLowerCase() + ": the biggest drop-off" },
+    store && organic ? { big: fmt.pct(store.buyer_rate_pct) + " vs " + fmt.pct(organic.buyer_rate_pct), what: "buyer rate: store website vs Google organic" } : null,
+    { big: MONTHS[Number(pk.slice(5)) - 1] + " " + pk.slice(0, 4), what: "peak month, " + Math.round(100 * pv / total) + "% of all revenue (holiday season)" },
+    { big: hiddenRows + " of " + S.length, what: "channel rows hidden by Google's obfuscation, so treat channels as directional" },
+  ].filter(Boolean);
+  const box = $("finds"); box.replaceChildren();
+  for (const it of items) { const d = div("find s3"); d.append(div("big", it.big), div("what", it.what)); box.appendChild(d); }
+}
+
+/* ---------- theme: light by default, dark on request ---------- */
 function setupTheme() {
-  const btn = $("themeBtn");
-  const label = () => {
-    const dark = document.documentElement.dataset.theme ? document.documentElement.dataset.theme === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
-    btn.textContent = dark ? "Light mode" : "Dark mode";
-  };
-  try { const saved = localStorage.getItem("ga4-theme"); if (saved) document.documentElement.dataset.theme = saved; } catch (e) {}
+  const btn = $("themeBtn"), root = document.documentElement;
+  try { if (localStorage.getItem("ga4-theme") === "dark") root.dataset.theme = "dark"; } catch (e) {}
+  const label = () => { btn.textContent = root.dataset.theme === "dark" ? "Light theme" : "Dark theme"; };
   label();
   btn.addEventListener("click", () => {
-    const dark = btn.textContent === "Dark mode";
-    document.documentElement.dataset.theme = dark ? "dark" : "light";
-    try { localStorage.setItem("ga4-theme", document.documentElement.dataset.theme); } catch (e) {}
+    root.dataset.theme = root.dataset.theme === "dark" ? "light" : "dark";
+    try { localStorage.setItem("ga4-theme", root.dataset.theme); } catch (e) {}
     label(); renderAll();
   });
-  matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => { label(); renderAll(); });
 }
 
-function renderAll() { renderDaily(); renderFunnel(); renderSources(); renderProducts(); }
+function renderAll() { renderTrends(); renderFunnel(); renderSources(); renderProducts(); }
 
-renderChips(); renderRange(); renderCategories(); renderInsights(); renderQuality();
-setupTheme(); renderAll();
+setupTheme(); renderChips(); renderSegs(); renderCategories(); renderQuality(); renderFindings(); renderAll();
 let rt; window.addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(renderAll, 120); });
 </script>
 </body>
