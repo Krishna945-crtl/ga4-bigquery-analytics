@@ -5,9 +5,16 @@
 SQL analytics on **3 months of real Google Analytics 4 data** from the Google Merchandise Store
 (Google's public GA4 sample in BigQuery). A small Python pipeline profiles the raw export, runs data
 quality checks, builds six reporting tables ("marts"), pulls daily **USD → INR rates from a public API**
-to report revenue in rupees, and feeds a **Looker Studio** dashboard.
+to report revenue in rupees, and feeds an **interactive dashboard** published with GitHub Pages.
 
-**Dashboard:** _Looker Studio link here_ · build guide: [`dashboard/LOOKER_STUDIO.md`](dashboard/LOOKER_STUDIO.md)
+**📊 Live dashboard:** [krishna945-crtl.github.io/ga4-bigquery-analytics](https://krishna945-crtl.github.io/ga4-bigquery-analytics/) · built from `results/` by [`dashboard/build_dashboard.py`](dashboard/build_dashboard.py) · optional Looker Studio version: [`dashboard/LOOKER_STUDIO.md`](dashboard/LOOKER_STUDIO.md)
+
+[![Dashboard preview: KPI tiles, date range filter and daily trend charts](docs/dashboard-preview.png)](https://krishna945-crtl.github.io/ga4-bigquery-analytics/)
+
+The dashboard has a date range filter (all 92 days, each month, last 30 days), KPI tiles in USD and INR, daily
+trends with 7-day averages, the funnel with step-to-step conversion, buyer rate by first-touch channel, top
+products by category, and every data quality check. Each chart has a "Show data table" view, and it works in
+light and dark mode and on mobile.
 
 ## What each query answers
 
@@ -108,7 +115,7 @@ flowchart LR
     C --> G[("mart tables")]
     F --> H["06 revenue in INR"]
     G --> H
-    G --> I["Looker Studio"]
+    G --> I["Dashboard<br/>(GitHub Pages)"]
     H --> I
 ```
 
@@ -120,6 +127,8 @@ flowchart LR
    before any table is built; a **WARN** is reported and the run continues.
 3. **Marts:** each SQL file is saved as a table (`mart_daily_kpis`, `mart_funnel`, ...) that the dashboard reads.
 4. **Report:** marts are exported to `results/*.csv` and the Results section above is rewritten.
+5. **Dashboard:** `python dashboard/build_dashboard.py` turns `results/*.csv` into `docs/index.html`, a single
+   page with no server or database, which GitHub Pages publishes on every push.
 
 ## Data quality rules
 
@@ -178,7 +187,8 @@ The tests run the same `sql/` files on **DuckDB**: [sqlglot](https://github.com/
 the BigQuery SQL, and a small hand-made GA4-shaped dataset gives answers checked by hand (2 users on day one,
 a duplicate event, a purchase with no revenue, a user with no session id, and so on). A second dataset
 covers all 92 days and runs the whole pipeline end to end with a fake FX API, so GitHub Actions checks the
-SQL logic, the data quality rules and the README report on every push.
+SQL logic, the data quality rules, the README report and the dashboard build (its numbers must match the
+CSVs) on every push.
 
 ## Limitations
 
